@@ -21,6 +21,7 @@ export const writeJson = (file, v) => { mkdirSync(join(file, '..'), { recursive:
 export function openStore(file = paths.db, { readOnly = false } = {}) {
   if (file !== ':memory:') mkdirSync(join(file, '..'), { recursive: true })
   const db = new DatabaseSync(file, { readOnly })
+  db.exec('PRAGMA busy_timeout=20000')
   if (!readOnly) db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=OFF;
     CREATE TABLE IF NOT EXISTS events(key TEXT PRIMARY KEY, agent TEXT, provider TEXT, model TEXT, ts REAL, inp INT, cr INT, cw INT, "out" INT,
       session TEXT, sub INT, cost REAL, project TEXT, est INT, whole INT, aux INT, "right" INT) WITHOUT ROWID;
