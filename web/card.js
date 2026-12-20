@@ -1,7 +1,7 @@
 const SIZES = { post: [1080, 1350], story: [1080, 1920], wide: [1600, 900] }
 const INK = { text: '#f6f0e3', soft: '#a9bfbd', coral: '#ff8466', sea: '#63c7b8', track: '#15373e' }
 
-// spec: { kicker, big, sub, text, rows: [{ name, value, share, color }], lines: [], shot: (w, h) => canvas | null,
+// spec: { kicker, big, sub, text, rows: [{ name, value, share, color }], lines: [], shot: (w, h, drop) => canvas | null,
 //   page: an element or a list of them for the poster. Without `big` the poster is the only size. }
 async function drawCard(spec, size, rtl) {
   await document.fonts.ready
@@ -32,14 +32,15 @@ async function drawCard(spec, size, rtl) {
     }
     return out
   }
-  let bigSize = size === 'story' ? 128 : 108
-  do { x.font = font(700, bigSize, 'Unbounded') } while (x.measureText(spec.big).width > width && (bigSize -= 4) > 40)
+  // A number stays on one line. A longer title shrinks to 72 and then goes on up to three lines.
+  let bigSize = (size === 'story' ? 128 : 108) + 4, big
+  do { bigSize -= 4; big = wrap(spec.big, font(700, bigSize, 'Unbounded')) } while (bigSize > 40 && (big.length > (bigSize > 72 ? 1 : 3) || big.some(l => x.measureText(l).width > width)))
 
   const blocks = []
   const block = (h, draw) => blocks.push({ h, draw })
-  block(bigSize, y => put(spec.big, pad - 4, y + bigSize * .8, font(700, bigSize, 'Unbounded')))
+  big.forEach((l, i) => block(bigSize * (i < big.length - 1 ? 1.12 : 1), y => put(l, pad - 4, y + bigSize * .8, font(700, bigSize, 'Unbounded'))))
   if (spec.sub) wrap(spec.sub, font(600, 40)).forEach(l => block(52, y => put(l, pad, y + 42, font(600, 40))))
-  if (spec.text) { block(10, () => {}); wrap(spec.text, font(400, 36)).forEach(l => block(50, y => put(l, pad, y + 38, font(400, 36), INK.soft))) }
+  if (spec.text) { block(spec.sub ? 10 : 22, () => {}); wrap(spec.text, font(400, 36)).forEach(l => block(50, y => put(l, pad, y + 38, font(400, 36), INK.soft))) }
   if (spec.rows?.length) {
     block(28, () => {})
     for (const r of spec.rows) block(82, y => {
@@ -49,16 +50,20 @@ async function drawCard(spec, size, rtl) {
     })
   }
   ;(spec.lines || []).forEach((l, i) => wrap(l, font(500, 33)).forEach((s, j) => block(i || j ? 46 : 62, y => put(s, pad, y + (i || j ? 34 : 50), font(500, 33), i ? INK.coral : INK.text))))
-  const total = blocks.reduce((a, b) => a + b.h, 0)
+  // Long texts are made smaller as a whole, so they never reach the link at the bottom or push the scene out.
+  const full = blocks.reduce((a, b) => a + b.h, 0), k = Math.min(1, (H - pad - (wide ? 150 : 400)) / full), total = full * k
   // The scene takes the room the text leaves and fades out towards it.
-  const art = wide ? [W * .34, 0, W * .66, H] : [0, 0, W, Math.min(H * .72, H - total - pad - 70)], shot = spec.shot?.(Math.round(art[2]), Math.round(art[3]))
+  const art = wide ? [W * .34, 0, W * .66, H] : [0, 0, W, Math.min(H * .72, H - total - pad - 70)], shot = spec.shot?.(Math.round(art[2]), Math.round(art[3]), size === 'post' ? 46 : 0)
   if (shot) {
     wide ? fadeOut(shot, 0, 0, shot.width * .42, 0) : fadeOut(shot, 0, shot.height, 0, shot.height * .7)
     x.drawImage(shot, ...art)
   }
   put(spec.kicker, pad, 104, font(500, 30, 'Unbounded'))
   let y = wide || !shot ? Math.max(140, (H - total) / 2 + 10) : art[3]
+  x.save()
+  x.translate((rtl ? pad + width : pad) * (1 - k), y * (1 - k)); x.scale(k, k)
   for (const b of blocks) { b.draw(y); y += b.h }
+  x.restore()
   put('github.com/getjump/agent-universe', pad, H - (wide ? 50 : 56), font(400, 24), '#6f8f90')
   return c
 }

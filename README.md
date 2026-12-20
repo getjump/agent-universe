@@ -45,7 +45,7 @@ To keep the guide as a skill: `npx skills add getjump/agent-universe`
 - A tour in 3D: your agents, the model of the year, the busiest day, the oddest findings.
 - A report below it: agents, models, subscriptions, a map of the year, hours and weekdays.
 - About 20 detectors that speak up only when they find something. Examples: the longest run without a pause, how many agents worked at once, hours between a model's release and your first try, how often you were "absolutely right".
-- Cards to share: the year and every finding as 4:5, 9:16 or 16:9, with save, copy and share.
+- Cards to share: every screen of the tour and every finding as 4:5, 9:16 or 16:9, with save, copy and share.
 - Posters: the whole year, any section or any page your agent made as one tall picture. They look the same from a phone and from a wide screen.
 
 ![Cards that the page saves](docs/cards.webp)

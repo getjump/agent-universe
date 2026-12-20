@@ -23,8 +23,9 @@
 #panel p{color:var(--soft);margin-top:10px;font-size:17px;max-width:46ch}
 #panel .big{font:700 clamp(34px,9vw,60px)/1.05 Unbounded,sans-serif;color:var(--coral);margin:0 0 8px}
 #extra{margin-top:12px}
-#acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;max-width:430px}
-#acts .wide{grid-column:1/-1}
+#acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px;max-width:430px}
+#acts button{flex:1 1 auto}
+#acts .wide{flex-basis:100%}
 #extra .row{margin-top:7px}
 @media(max-width:360px){#hud .go{display:none}}
 @media(min-width:900px){#panel{right:auto;width:min(500px,44vw);top:0;display:flex;flex-direction:column;justify-content:center;padding:80px 20px 40px 5vw;background:linear-gradient(90deg,rgb(7 26 31/.88) 55%,transparent)}#hud{inset:20px 5vw auto}.two{grid-template-columns:1fr 1fr;gap:26px 56px!important}}
@@ -90,15 +91,19 @@ let P, f, t, steps = [], at = 0, scene = null
 const ratio = p => p.value / p.paid, round = x => x < 10 ? Math.round(x * 10) / 10 : Math.round(x)
 const agentText = a => { const v = { name: a.name, tok: a.tok, share: a.tok / D.total, sessions: a.sessions, days: a.days, calls: a.calls, subs: a.sub / a.calls }
   return t(!a.tok ? 'agentNoTokens' : a.sub > a.calls * .05 ? 'agentSubs' : 'agent', v) }
-const modelRows = a => a.models.slice(0, 3).map(m => row(m.n, f.tok(m.tok), m.tok / a.models[0].tok, lookOf(a.id).bar)).join('')
-const shotOf = view => scene && ((w, h) => scene.shot(view, w, h))
+const modelRows = a => a.models.slice(0, 3).map(m => ({ name: m.n, value: f.tok(m.tok), share: m.tok / a.models[0].tok, color: lookOf(a.id).bar }))
+const agentStep = a => ({ g: 'Agents', id: a.id, view: a.id, title: a.name, text: agentText(a), rows: modelRows(a) })
+const topAgents = n => withTok.slice(0, n).map(a => ({ name: a.name, value: f.tok(a.tok), share: a.tok / withTok[0].tok, color: lookOf(a.id).bar }))
+const shotOf = view => scene && ((w, h, drop) => scene.shot(view, w, h, drop))
 const spec = x => { const s = finding(x, lang), named = Array.isArray(x.series?.[0]) ? x.series.slice(0, 4) : []
   return { kicker: t('title', D), big: s.big, sub: s.title, text: s.text, shot: shotOf(x.view), rows: named.map(([name, v]) => ({ name, value: f.num(v), share: v / Math.max(...named.map(r => r[1])) })) } }
-const yearSpec = () => ({ kicker: t('title', D), big: f.tok(D.total), sub: t('cardSub', { models: D.nmodels, days: D.activeDays }), shot: shotOf('far'),
-  rows: withTok.slice(0, 3).map(a => ({ name: a.name, value: f.tok(a.tok), share: a.tok / withTok[0].tok, color: lookOf(a.id).bar })), lines: [t('cardModel', { name: M[0].n }), t('cardDay', D.big)],
+const yearSpec = () => ({ kicker: t('title', D), big: f.tok(D.total), sub: t('cardSub', { models: D.nmodels, days: D.activeDays }), text: '', shot: shotOf('far'),
+  rows: topAgents(3), lines: [t('cardModel', { name: M[0].n }), t('cardDay', D.big)],
   // The poster of the year leaves out subscriptions and everything else about money paid.
   head: 1, page: ['agents', 'finds', 'models', 'days'].filter(id => !$(id).hidden).map(id => $(id).firstElementChild),
   trim: part => { for (const [list, n] of [['#findRows', 6], ['#modelRows', 8], ['#agentRows', 8]]) [...part.querySelector(list)?.children || []].slice(n).forEach(e => e.remove()) } })
+// Any screen of the tour as a picture: the same words and bars under the same view of the scene.
+const stepSpec = s => ({ kicker: t('title', D), big: s.big || s.title, sub: s.big && s.title, text: s.text, rows: s.rows, shot: shotOf(s.view), ...s.card?.() })
 const sectionSpec = (id, view) => ({ kicker: t('title', D), alt: $(id).querySelector('h2').textContent, page: $(id).firstElementChild, shot: shotOf(view) })
 const series = x => !x.series || Array.isArray(x.series[0]) ? '' : columns(x.series, (v, i) => x.series.length === 12 ? `${f.monthShort(i)}: ${f.tok(v)}` : f.num(v))
 const tip = (title, text, rows, repo) => `<div class="sub tip"><h3>${esc(title)}</h3><p>${esc(text)}</p>${rows}<p><a href="https://github.com/getjump/${repo}" target="_blank" rel="noopener">${repo}</a> ${esc(t(repo))}</p></div>`
@@ -106,15 +111,15 @@ const tip = (title, text, rows, repo) => `<div class="sub tip"><h3>${esc(title)}
 function makeSteps() {
   const best = D.plans.toSorted((a, b) => ratio(b) - ratio(a)), main = Object.entries(D.big.by).sort((a, b) => b[1] - a[1])[0]
   steps = [
-    { view: 'far', title: t('h1', D), text: t('intro', { agents: A.length, models: D.nmodels, days: D.activeDays }), next: t('start') },
-    { g: 'Agents', view: 'system', tags: 1, title: t('yours'), text: t('legend') },
-    ...withTok.slice(0, 3).map(a => ({ g: 'Agents', view: a.id, title: a.name, text: agentText(a), extra: modelRows(a) })),
-    { g: 'Models', view: 'moon', title: M[0].n, text: t('model', { tok: M[0].tok, share: M[0].tok / D.total }), extra: M.slice(1, 4).map(m => row(m.n, f.tok(m.tok), m.tok / M[0].tok)).join('') },
-    ...best.length ? [{ g: 'Plans', view: 'side', title: t(ratio(best[0]) >= 1.5 ? 'plan' : 'planLow', { ...best[0], x: round(ratio(best[0])) }), text: t('planText', best[0]),
-      extra: best.slice(0, 4).map(p => row(p.name, f.times(round(ratio(p))), ratio(p) / ratio(best[0]), 'var(--coral)')).join('') }] : [],
-    { g: 'Day', view: 'ring', title: t('big', D.big), text: t('bigText', { ...D.big, name: agentName(main[0]), share: main[1] / D.big.tok }) },
-    ...I.slice(0, 3).map(x => ({ g: 'Finds', view: x.view, ...finding(x, lang), save: () => openSaver(spec(x), `agent-universe-${x.id}`, lang) })),
-    { g: 'Card', view: 'far', title: t('card'), text: t('cardText'), next: t('numbers'), save: () => openSaver(yearSpec(), `agent-universe-${D.year}`, lang), main: 1 },
+    { id: 'intro', view: 'far', title: t('h1', D), text: t('intro', { agents: A.length, models: D.nmodels, days: D.activeDays }), next: t('start') },
+    { g: 'Agents', id: 'agents', view: 'system', tags: 1, title: t('yours'), text: t('legend'), card: () => ({ text: t('intro', { agents: A.length, models: D.nmodels, days: D.activeDays }), rows: topAgents(4) }) },
+    ...withTok.slice(0, 3).map(agentStep),
+    { g: 'Models', id: 'model', view: 'moon', title: M[0].n, text: t('model', { tok: M[0].tok, share: M[0].tok / D.total }), rows: M.slice(1, 4).map(m => ({ name: m.n, value: f.tok(m.tok), share: m.tok / M[0].tok })) },
+    ...best.length ? [{ g: 'Plans', id: 'plans', view: 'side', title: t(ratio(best[0]) >= 1.5 ? 'plan' : 'planLow', { ...best[0], x: round(ratio(best[0])) }), text: t('planText', best[0]),
+      rows: best.slice(0, 4).map(p => ({ name: p.name, value: f.times(round(ratio(p))), share: ratio(p) / ratio(best[0]), color: INK.coral })) }] : [],
+    { g: 'Day', id: 'day', view: 'ring', title: t('big', D.big), text: t('bigText', { ...D.big, name: agentName(main[0]), share: main[1] / D.big.tok }) },
+    ...I.slice(0, 3).map(x => ({ g: 'Finds', id: x.id, view: x.view, ...finding(x, lang), card: () => spec(x) })),
+    { g: 'Card', id: D.year, view: 'far', title: t('card'), text: t('cardText'), next: t('numbers'), card: yearSpec, main: 1 },
   ]
   $('dots').setAttribute('aria-label', t('steps'))
   $('dots').innerHTML = [...new Set(steps.map(s => s.g).filter(Boolean))].map(g => `<button type="button" aria-label="${esc(t('step' + g))}" data-g="${g}"></button>`).join('')
@@ -122,14 +127,15 @@ function makeSteps() {
 function show(s) {
   $('bigLine').hidden = !s.big
   $('bigLine').textContent = s.big || ''
-  $('title').textContent = s.title; $('text').textContent = s.text; $('extra').innerHTML = s.extra || ''
+  $('title').textContent = s.title; $('text').textContent = s.text; $('extra').innerHTML = (s.rows || []).map(r => row(r.name, r.value, r.share, r.color)).join('')
   for (const b of $('dots').children) b.setAttribute('aria-current', b.dataset.g === s.g)
   const last = at === steps.length - 1
-  $('acts').innerHTML = (s.save ? `<button type="button" id="save" class="wide${s.main ? ' main' : ''}">${esc(t(s.main ? 'cardSave' : 'image'))}</button>` : '')
-    + `<button type="button" class="${s.main ? '' : 'main'}" id="next">${esc(s.next || t('next'))}</button>${at ? `<button type="button" id="back">${esc(t('back'))}</button>` : ''}`
+  const save = `<button type="button" id="save" class="${s.main ? 'wide main' : ''}">${esc(t(s.main ? 'cardSave' : 'image'))}</button>`
+  $('acts').innerHTML = (s.main ? save : '')
+    + `<button type="button" class="${s.main ? '' : 'main'}" id="next">${esc(s.next || t('next'))}</button>${at ? `<button type="button" id="back">${esc(t('back'))}</button>` : ''}${s.main ? '' : save}`
   $('next').onclick = () => last ? $('agents').scrollIntoView() : go(at + 1)
   if (at) $('back').onclick = () => go(at - 1)
-  if (s.save) $('save').onclick = s.save
+  $('save').onclick = () => openSaver(stepSpec(s), `agent-universe-${s.id}`, lang)
   scene?.go(s.view, s.tags)
 }
 function go(i) { at = Math.max(0, Math.min(steps.length - 1, i)); show(steps[at]) }
@@ -137,7 +143,7 @@ function openAgent(a) {
   const i = steps.findIndex(s => s.view === a.id && s.g === 'Agents')
   if (i >= 0) return go(i)
   at = 1
-  show({ g: 'Agents', view: a.id, title: a.name, text: agentText(a), extra: modelRows(a) })
+  show(agentStep(a))
 }
 
 function report() {

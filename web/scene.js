@@ -178,10 +178,14 @@ async function makeScene(stage, tagsBox, D, onPick) {
     if (view === 'star') { const k = 13 * n ** .9; around(2.6, k, k * .28); look.y = .4; return }
     if (view === 'ring') { const k = 10.5 * n ** 1.1; around(-bigAngle + Math.PI / 2 - .55, k, k * .42); look.y = .7; return }
     const p = planets.find(p => p.a.id === (view === 'moon' ? mainAgent : view)) || planets[0], moon = view === 'moon' && p.moons[0]
-    tmp.copy(p.g.position).normalize().negate().applyAxisAngle(UP, .85 + yaw)
+    // A moon is seen from outside its orbit, so the planet never stands in front of it.
+    if (moon) tmp.copy(moon.getWorldPosition(look)).sub(p.g.position)
+    else tmp.copy(p.g.position).negate()
+    tmp.y = 0
+    tmp.normalize().applyAxisAngle(UP, .85 + yaw)
     tmp.y = .34
     tmp.normalize()
-    if (moon) { moon.getWorldPosition(look); pos.copy(look).addScaledVector(tmp, p.r * 1.9 * n ** .7) }
+    if (moon) pos.copy(look).addScaledVector(tmp, p.r * 1.9 * n ** .7)
     else { look.copy(p.g.position); look.y += p.r * .16; pos.copy(look).addScaledVector(tmp, p.r * 5.1 * n ** .85) }
   }
   let t = 0, view = 'far', tags = false
@@ -271,14 +275,14 @@ async function makeScene(stage, tagsBox, D, onPick) {
 
   return {
     go(v, withTags) { view = v; tags = !!withTags; yawTo = 0 },
-    // A still of any view for the image cards. The screen keeps its own camera.
-    shot(v, w, h) {
+    // A still of any view for the image cards, moved down by `drop` pixels. The screen keeps its own camera.
+    shot(v, w, h, drop = 0) {
       const keep = [planets.map(p => p.k), star.scale.x, ring.scale.y], p = new T.Vector3(), l = new T.Vector3(), c = document.createElement('canvas'), ratio = R.getPixelRatio()
       c.width = w; c.height = h
       R.setPixelRatio(1)
       R.setSize(w, h, false)
-      cam.clearViewOffset()
       cam.aspect = w / h
+      cam.setViewOffset(w, h, 0, -drop, w, h)
       cam.updateProjectionMatrix()
       arrange(v, 1)
       pose(v, w / h, false, yaw, p, l)
