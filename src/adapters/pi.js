@@ -3,7 +3,7 @@ import { basename, dirname, join, relative } from 'node:path'
 // Pi and its forks share one session format: JSONL entries with message.usage.
 function family(id, name, prefix, dirs) {
   return {
-    id, name, v: 3, says: 1,
+    id, name, v: 4, says: 1,
     find: ctx => ctx.roots(id, ...dirs(ctx)).flatMap(r => ctx.walk(r, /\.jsonl$/)),
     *read(path, ctx) {
       // A nested file belongs to a subagent: <project>/<session>/<Agent>.jsonl next to <project>/<session>.jsonl.
@@ -37,11 +37,11 @@ export default [
   family('gjc', 'gajae-code', 'gj', c => [env('GJC_CODING_AGENT_DIR')(c), '~/.gjc/agent/sessions']),
   family('kimchi', 'Kimchi', 'kc', c => [env('KIMCHI_CODING_AGENT_DIR')(c), '~/.config/kimchi/harness/sessions']),
   {
-    // omp also keeps a statistics database that outlives deleted session files.
-    id: 'omp-stats', name: 'omp', v: 1,
+    // omp also keeps a statistics database that outlives deleted session files. Its service calls have a purpose, answers have none.
+    id: 'omp-stats', name: 'omp', v: 2,
     find: ctx => ctx.roots('omp-stats', '~/.omp/stats.db'),
     read: (path, ctx) => ctx.db(path, db => db.all(`SELECT provider,model,timestamp t,input_tokens inp,cache_read_tokens cr,
-      cache_write_tokens cw,output_tokens "out",session_file session,agent_type!='main' sub,cost_total cost FROM messages`)
+      cache_write_tokens cw,output_tokens "out",session_file session,agent_type!='main' sub,cost_total cost,${db.has('messages', 'purpose') ? 'purpose IS NOT NULL' : '0'} aux FROM messages`)
       .map(({ t, ...r }) => ({ ...r, agent: 'omp', ts: ctx.epoch(t), key: `o:${t}:${r.model}:${r.inp}:${r.cr}:${r.out}` }))),
   },
 ]

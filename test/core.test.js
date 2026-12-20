@@ -19,6 +19,8 @@ import { apiCost, norm, pretty, priced, released } from '../src/models.js'
 import { scan } from '../src/scan.js'
 import { serve } from '../src/show.js'
 import { collect as group, otherModels, otherProviders, samePrice } from '../src/savings.js'
+import { adapters } from '../src/adapters/index.js'
+import { makeCtx } from '../src/ctx.js'
 import { openStore, writer } from '../src/store.js'
 
 const dirs = []
@@ -455,4 +457,31 @@ test('cli: other accounts cannot open the data', { skip: process.platform === 'w
   mkdirSync(join(home, '.agent-universe'), { mode: 0o755 }); mkdirSync(join(home, 'data'), { mode: 0o755 })
   for (const e of [plain, env(home)]) { const r = spawnSync(process.execPath, [CLI, 'scan'], { env: e, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr) }
   assert.deepEqual(['.agent-universe', '.agent-universe/events.db', 'data', 'data/events.db'].map(mode), [0o700, 0o600, 0o755, 0o600])
+})
+
+test('omp: service calls and copies give the same rows in any order of files', () => {
+  const home = tmp(), usage = (output, total) => ({ input: 10, cacheRead: 5, cacheWrite: 1, output, cost: { total } }), at = s => `2026-11-01T10:00:0${s}.000Z`
+  const said = (s, out, total = 0) => ({ type: 'message', timestamp: at(s), message: { role: 'assistant', provider: 'p', model: 'm', usage: usage(out, total), content: [{ type: 'toolCall', id: 'c' + out, name: 'bash' }] } })
+  const check = { type: 'model_usage', purpose: 'ttsr', timestamp: at(3), provider: 'p', model: 'm', usage: usage(3, 0) }, dir = '.omp/agent/sessions/p/'
+  put(home, dir + '2026-11-01T10.jsonl', lines({ type: 'session', cwd: '/one' }, said(1, 1), said(2, 2), check))
+  put(home, dir + '2026-11-02T10.jsonl', lines({ type: 'session', cwd: '/two' }, said(1, 1, .5), said(2, 2), check))
+  put(home, dir + '2026-11-03T10/Scout.jsonl', lines({ type: 'session', cwd: '/three' }, said(2, 2)))
+  const run = (file, reverse) => {
+    const db = openStore(':memory:'), write = writer(db), ctx = makeCtx({ home, env: {} })
+    const jobs = adapters.filter(a => a.id.startsWith('omp')).flatMap(a => a.find(ctx).map(f => [a, f]))
+    assert.equal(jobs.length, 4)
+    for (const [a, f] of reverse ? jobs.toReversed() : jobs) write(a.id, [...a.read(f, ctx)])
+    return { events: db.prepare('SELECT * FROM events ORDER BY ts').all(), tools: db.prepare('SELECT * FROM tools ORDER BY id').all() }
+  }
+  const file = put(home, '.omp/stats.db', '')
+  for (const purpose of [0, 1]) {
+    rmSync(file)
+    const d = new DatabaseSync(file)
+    d.exec(`CREATE TABLE messages(provider,model,timestamp,input_tokens,cache_read_tokens,cache_write_tokens,output_tokens,session_file,agent_type,cost_total${purpose ? ',purpose' : ''})`)
+    for (const [s, why] of [[1, null], [2, null], [3, 'ttsr'], [4, 'title']]) d.prepare(`INSERT INTO messages VALUES('p','m',?,10,5,1,?,?,'main',0${purpose ? ',?' : ''})`).run(Date.parse(at(s)), s, join(home, dir + '2026-11-01T10.jsonl'), ...purpose ? [why] : [])
+    d.close()
+    const a = run(file), b = run(file, true)
+    assert.deepEqual(a, b)
+    assert.deepEqual(a.events.map(e => [e.out, e.aux, e.sub, e.cost, e.project]), [[1, 0, 0, .5, '/one'], [2, 0, 1, 0, '/one'], [3, 1, 0, 0, '/one'], [4, purpose, 0, 0, null]])
+  }
 })

@@ -46,12 +46,19 @@ const n = v => Number.isFinite(+v) && +v > 0 ? Math.round(+v) : 0
 const s = v => typeof v === 'string' ? v : typeof v === 'number' ? String(v) : null
 const usd = v => /^(number|string)$/.test(typeof v) && v !== '' && Number.isFinite(+v) ? +v : null
 
+// One answer can be in several files: forks copy their history, and some agents also keep a database. Files are read in any order,
+// so the rules must give the same row for each order. The session comes from a subagent's copy if there is one, then the first by name.
+const WINS = `("session" IS NULL OR excluded.sub>sub OR (excluded.sub=sub AND excluded."session"<"session"))`
+const pick = (which, c) => `${c}=coalesce(${which}(${c},excluded.${c}),${c},excluded.${c})`
+
 export function writer(db) {
   const ev = db.prepare(`INSERT INTO events(${COLS.map(q)}) VALUES(${COLS.map(() => '?')}) ON CONFLICT(key) DO UPDATE SET
     inp=iif(excluded."out">"out",excluded.inp,inp), cr=iif(excluded."out">"out",excluded.cr,cr), cw=iif(excluded."out">"out",excluded.cw,cw),
-    "out"=max("out",excluded."out"), ts=min(ts,excluded.ts), sub=max(sub,excluded.sub), cost=coalesce(cost,excluded.cost), project=coalesce(project,excluded.project), via=coalesce(via,excluded.via),
+    "out"=max("out",excluded."out"), ts=min(ts,excluded.ts), sub=max(sub,excluded.sub), aux=max(aux,excluded.aux), ${pick('max', 'cost')}, ${pick('min', 'project')}, ${pick('min', 'via')},
+    "session"=iif(${WINS},coalesce(excluded."session","session"),"session"),
     "right"=iif("right" IS NULL,excluded."right","right"|coalesce(excluded."right",0))`)
-  const tool = db.prepare('INSERT OR IGNORE INTO tools VALUES(?,?,?,?,?,?)')
+  const tool = db.prepare(`INSERT INTO tools VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET ts=min(ts,excluded.ts), "session"=min("session",excluded."session")
+    WHERE excluded.ts<ts OR excluded."session"<"session"`)
   return (agentId, events) => {
     db.exec('BEGIN')
     try {
