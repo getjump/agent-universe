@@ -10,7 +10,7 @@ If the user wants their own statistics, follow `skills/agent-universe/SKILL.md`.
 - `src/adapters/`: one file per agent family. The contract is in `src/adapters/README.md`
 - `src/scan.js`, `src/worker.js`, `src/store.js`: incremental reading into `~/.agent-universe/events.db`
 - `src/aggregate.js`, `src/insights.js`, `src/models.js`, `src/clock.js`: totals, findings, model names and prices, local time
-- `src/savings.js`, `src/savings.json`: what the same tokens would cost with modelfit and with cheaproute. `scripts/savings.mjs` makes the table from checkouts of both tools
+- `src/savings.js`, `src/savings.json`: what the same tokens would cost with modelfit and with cheaproute. `scripts/savings.mjs` makes the table from checkouts of both tools. Both sides of a comparison use prices of the same date, otherwise a price cut looks like a saving
 - `src/build.js`, `web/`: the page. `/*@include file*/` pulls in files from `web/`
 - `src/lang.js`, `web/lang/*.json`, `web/i18n.js`: languages, plural forms, number and date formats
 - `src/ask.js`: finds installed agents and starts one with a request. Never add a flag that skips an agent's permission questions

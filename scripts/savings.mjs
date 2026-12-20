@@ -27,16 +27,21 @@ for (const id of prices.keys()) {
   if (best.length && p[0] > 0) instead[norm(id)] = best
 }
 
-const endpoints = {}, ids = [...prices.keys()].filter(id => prices.get(id)[0] > 0)
+// `endpoints` are the providers worth a switch, `charged` is every price in use: it tells which provider a logged cost belongs to.
+const endpoints = {}, charged = {}, ids = [...prices.keys()].filter(id => prices.get(id)[0] > 0)
 await Promise.all(Array.from({ length: 6 }, async () => {
   for (let id; id = ids.pop();) {
     const res = await fetch(`https://openrouter.ai/api/v1/models/${id}/endpoints`)
     if (!res.ok) { console.error(id, res.status); continue }
-    const rows = rankEndpoints((await res.json()).data?.endpoints, { requireTools: true, quantizations: ['fp8', 'mxfp8', 'int8', 'fp16', 'bf16', 'fp32', 'unknown'] })
+    const all = (await res.json()).data?.endpoints || []
+    const rows = rankEndpoints(all, { requireTools: true, quantizations: ['fp8', 'mxfp8', 'int8', 'fp16', 'bf16', 'fp32', 'unknown'] })
     const best = front(rows, [x => x.prompt, x => x.cacheRead, x => x.completion])
-    if (rows.length > 1) endpoints[norm(id)] = best.map(x => [x.providerName, ...[x.prompt, x.cacheRead, x.completion].map(v => +(v * 1e6).toPrecision(6))])
+    const line = (name, p) => JSON.stringify([name, ...p.map(v => +(v * 1e6).toPrecision(6))])
+    if (rows.length < 2) continue
+    endpoints[norm(id)] = best.map(x => JSON.parse(line(x.providerName, [x.prompt, x.cacheRead, x.completion])))
+    charged[norm(id)] = [...new Set(all.map(({ provider_name: name, pricing: p }) => line(name, [p.prompt, p.input_cache_read ?? p.prompt, p.completion])))].sort().map(x => JSON.parse(x))
   }
 }))
 const sorted = o => Object.keys(o).sort().map(k => `${JSON.stringify(k)}: ${JSON.stringify(o[k])}`).join(',\n')
-writeFileSync(new URL('../src/savings.json', import.meta.url), `{"date":"${new Date().toISOString().slice(0, 10)}","instead":{\n${sorted(instead)}},\n"endpoints":{\n${sorted(endpoints)}}}\n`)
+writeFileSync(new URL('../src/savings.json', import.meta.url), `{"date":"${new Date().toISOString().slice(0, 10)}","instead":{\n${sorted(instead)}},\n"endpoints":{\n${sorted(endpoints)}},\n"charged":{\n${sorted(charged)}}}\n`)
 console.log(Object.keys(instead).length, 'models with a cheaper one that is not worse,', Object.keys(endpoints).length, 'models with several providers')

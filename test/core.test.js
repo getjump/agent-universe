@@ -17,7 +17,7 @@ import { fillDemo } from '../src/demo.js'
 import { apiCost, norm, pretty, priced, released } from '../src/models.js'
 import { scan } from '../src/scan.js'
 import { serve } from '../src/show.js'
-import { collect as group, otherModels, otherProviders } from '../src/savings.js'
+import { collect as group, otherModels, otherProviders, samePrice } from '../src/savings.js'
 import { openStore, writer } from '../src/store.js'
 
 const dirs = []
@@ -174,6 +174,21 @@ test('savings: cheaper models by day, cheaper providers, nothing invented for un
   group(paid, k, '', use, best + 10)
   const got = otherProviders(paid)
   assert.ok(Math.abs(got.usd - got.now - 10) < 1e-6 && got.rows.length === 1)
+
+  const [name, a, b, c] = table.charged[k].find(x => x[1] > 0), cost = (use.inp * a + use.cr * b + use.out * c) / 1e6
+  assert.deepEqual([{ cost }, { cost, via: name }, { cost, via: 'Somebody else' }, { cost: cost * 1e3 }, { cost: 0 }, {}].map(e => samePrice(k, { ...use, ...e })), [true, true, false, false, false, false])
+  const dearer = new Map()
+  group(dearer, m, '2099-01-01', use, usd * 3)
+  assert.ok(Math.abs(otherModels(dearer).usd - otherModels(dearer).now - (usd - low)) < 1e-9, 'a price cut is not a saving')
+})
+
+test('store: an older database gets the new column', () => {
+  const file = join(tmp(), 'old.db'), old = openStore(file)
+  old.exec('ALTER TABLE events DROP COLUMN via'); old.close()
+  const db = openStore(file)
+  writer(db)('omp', [{ key: 'a', ts: 1, out: 1 }])
+  writer(db)('omp', [{ key: 'a', ts: 1, out: 1, via: 'Cloudflare' }])
+  assert.equal(db.prepare('SELECT via FROM events').get().via, 'Cloudflare')
 })
 
 test('query: only SELECT is accepted, helper functions work', () => {

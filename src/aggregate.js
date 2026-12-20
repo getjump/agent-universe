@@ -1,5 +1,5 @@
 import { nameOf } from './adapters/index.js'
-import { collect, otherModels, otherProviders } from './savings.js'
+import { collect, otherModels, otherProviders, samePrice } from './savings.js'
 import { apiCost, cacheSaving, lab, norm, pretty, priceDate, priced, released } from './models.js'
 
 const bump = (map, k, v = 1) => map.set(k, (map.get(k) || 0) + v)
@@ -22,7 +22,7 @@ export function aggregate(db, { year, clock, plans = [] }) {
   const t = { tok: 0, out: 0, cr: 0, calls: 0, sub: 0, aux: 0, est: 0, usd: 0, saved: 0, right: 0, unpriced: 0 }
   // What the insight detectors need, collected in the same pass.
   // modelfit changes the settings of omp and OpenCode, cheaproute also works in Hermes. For everyone else only subagents are compared.
-  const fit = { own: new Map(), subs: new Map(), ownBy: new Map(), subsBy: new Map() }, router = { tok: 0, cached: 0, groups: new Map() }
+  const fit = { own: new Map(), subs: new Map(), ownBy: new Map(), subsBy: new Map() }, router = { tok: 0, cached: 0, paid: 0, groups: new Map() }
   const x = { run: null, marathon: null, live: new Map(), parallel: { n: 0 }, sessions: new Map(), dayUsd: new Map(), subs: new Map(), projects: new Map(), dayHours: new Map(),
     night: new Map(), right: new Map(), longest: { out: 0 }, weekdays: Array(7).fill(0), people: 0, checked: 0, nightCalls: 0, zones: clock.offsets }
   const from = Date.UTC(year, 0, 1) / 1000 - 86400, to = Date.UTC(year + 1, 0, 1) / 1000 + 86400
@@ -43,7 +43,7 @@ export function aggregate(db, { year, clock, plans = [] }) {
     mm.tok += tok; bump(mm.agents, e.agent, tok)
     bump(months[l.month], m, tok)
     t.tok += tok; t.out += e.out; t.cr += e.cr; t.usd += usd; t.saved += cacheSaving(m, e.cr); t.est += e.est ? tok : 0; t.unpriced += e.cost == null && !priced(m) ? tok : 0
-    if (e.provider === 'openrouter' && /^(omp|opencode|hermes)$/.test(e.agent)) { router.tok += tok; router.cached += e.cr; collect(router.groups, m, '', e, usd) }
+    if (e.provider === 'openrouter' && /^(omp|opencode|hermes)$/.test(e.agent)) { router.tok += tok; router.cached += e.cr; router.paid += usd; if (samePrice(m, e)) collect(router.groups, m, '', e, usd) }
     if (/^(omp|opencode)$/.test(e.agent)) { collect(fit.own, m, l.day, e, usd); bump(fit.ownBy, e.agent, tok) }
     else if (e.sub && !e.aux && !e.est) { collect(fit.subs, m, l.day, e, usd); bump(fit.subsBy, e.agent, tok) }
     const ck = channel(e.agent, e.provider), c = channels.get(ck) || channels.set(ck, { tok: 0, usd: 0 }).get(ck)
@@ -109,7 +109,7 @@ export function aggregate(db, { year, clock, plans = [] }) {
     plans: plans.filter(p => p.value > 0).map(p => ({ name: p.name, note: p.note, value: p.value, paid: sum(p.paid.map(w => w.usd)) })),
     savings: {
       models: fits.rows.length ? fits : null,
-      providers: router.tok > 1e7 ? { tok: router.tok, cached: router.cached, ...otherProviders(router.groups) } : null,
+      providers: router.tok > 1e7 ? { tok: router.tok, cached: router.cached, paid: router.paid, ...otherProviders(router.groups) } : null,
     },
     channels: top(new Map([...channels].map(([k, c]) => [k, c.usd]))).filter(([k, u]) => u >= 1 || channels.get(k).tok > t.tok / 1000)
       .map(([id, usd]) => ({ id, usd, tok: channels.get(id).tok, plan: plans.some(p => p.value > 0 && p.match?.channel === id) })),

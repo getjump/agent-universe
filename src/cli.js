@@ -51,6 +51,7 @@ const SCHEMA = `events   one row per model response
   whole                 1 = total of a whole session, not one response
   aux                   1 = short service call made by the agent itself
   "right"               1 = the text says "you're absolutely right", NULL = text not checked
+  via                   the company that ran the model behind OpenRouter, NULL = not logged
 tools    one row per tool call: id, agent, model, ts, session, name
 
 Functions

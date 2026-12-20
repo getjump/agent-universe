@@ -175,8 +175,8 @@ function report() {
       row(t('asIs'), f.usd(fits.usd), 1, 'var(--coral)') + row(t('then'), f.usd(fits.then), fits.then / fits.usd) + row(t('today'), f.usd(fits.now), fits.now / fits.usd) + swaps(fits),
       [t(fits.subs ? 'rolesSubs' : 'rolesAll', { by: fits.by.join(', ') }), t('rolesText', fits), fits.money < (fits.usd - fits.now) * .95 && t('money', { saved: fits.usd - fits.now, money: fits.money })].filter(Boolean).join(' ')),
     route && tip(t('router'), route.usd - route.now, 'cheaproute',
-      route.rows.length ? row(t('asIs'), f.usd(route.usd), 1, 'var(--coral)') + row(t('cheapest'), f.usd(route.now), route.now / route.usd) + swaps(route) : '',
-      `${t('routerText', { tok: route.tok, cached: route.cached / route.tok })} ${t(route.rows.length ? 'routerSame' : 'routerBest', route)}`),
+      route.rows.length ? row(t('asIs'), f.usd(route.paid), 1, 'var(--coral)') + row(t('cheapest'), f.usd(route.paid - route.usd + route.now), 1 - (route.usd - route.now) / route.paid) + swaps(route) : '',
+      `${t('routerText', { tok: route.tok, cached: route.cached / route.tok })} ${t(route.rows.length ? 'routerSame' : route.usd > route.paid / 2 ? 'routerBest' : 'routerOld', route)}`),
   ].filter(Boolean).join(''))
   $('daysLead').textContent = t('daysLead', { days: D.activeDays, streak: D.streak.n, end: D.streak.end })
   const color = heatScale(Object.keys(D.days).map(dayTotal))

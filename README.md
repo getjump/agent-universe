@@ -91,7 +91,7 @@ Something else entirely? If [tokscale](https://github.com/junhoyeo/tokscale) rea
 The page takes the tokens you used this year and prices them again in two ways, each with its own sum. Both ways belong to other tools of mine, which then do it for real:
 
 - [modelfit](https://github.com/getjump/modelfit) picks a model for each agent role by benchmarks, price and speed, and shows what is cheaper without being worse. It knows the settings of omp and OpenCode. The page counts their tokens on cheaper models that are level on average over at least three coding benchmarks and at most 15% behind on any of them: once with the models that existed on that day, once with the models of today.
-- [cheaproute](https://github.com/getjump/cheaproute) sends each OpenRouter model to the provider that is cheapest for your share of cache reads, and keeps the session there. It works in OpenCode, omp and Hermes Agent. The page counts your OpenRouter tokens at that provider.
+- [cheaproute](https://github.com/getjump/cheaproute) sends each OpenRouter model to the provider that is cheapest for your share of cache reads, and keeps the session there. It works in OpenCode, omp and Hermes Agent. The page counts your OpenRouter tokens at that provider, but only for requests whose price has not changed since, so a price cut never looks like a saving.
 
 The number of tokens stays the same and the prices are from the day in [`src/savings.json`](src/savings.json), so both sums are estimates. If you use neither omp nor OpenCode, only subagents are compared.
 

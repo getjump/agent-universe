@@ -30,22 +30,31 @@ function report(map, price) {
 }
 
 // The same tokens on the cheapest model that modelfit finds not worse: one that existed on that day, and one of today.
+// Both sides are priced as of today, so that a price cut since then does not count as a saving.
 export const otherModels = map => report(map, g => {
-  let then = g.usd, now = g.usd, to
+  const own = Math.min(g.usd, apiCost(g.model, g))
+  let then = own, now = own, to
   for (const m of table.instead[g.model] || []) {
     const usd = apiCost(m, g)
     if (usd < now) { now = usd; to = pretty(m) }
     if (usd < then && released(m) <= Date.parse(g.day) / 1000) then = usd
   }
-  return { then, now, to }
+  return { then: g.usd - own + then, now: g.usd - own + now, to }
 })
+
+const charge = ([, inp, cr, out], e) => ((e.inp + e.cw) * inp + e.cr * cr + e.out * out) / 1e6
+export const charges = (model, e) => (table.charged[model] || []).map(offer => charge(offer, e)).sort((a, b) => a - b)
+
+// Was this request charged at a price that its provider still has? Otherwise the difference could be a price cut.
+export const samePrice = (model, e) => e.cost > 0 && (table.charged[model] || [])
+  .some(offer => (!e.via || e.via === offer[0]) && Math.abs(charge(offer, e) - e.cost) <= Math.max(e.cost * .01, 2e-8))
 
 // The same tokens of the same model at the provider that cheaproute would rank first.
 export const otherProviders = map => report(map, g => {
   let now = g.usd, to
-  for (const [name, inp, cr, out] of table.endpoints[g.model] || []) {
-    const usd = ((g.inp + g.cw) * inp + g.cr * cr + g.out * out) / 1e6
-    if (usd < now) { now = usd; to = name }
+  for (const offer of table.endpoints[g.model] || []) {
+    const usd = charge(offer, g)
+    if (usd < now) { now = usd; to = offer[0] }
   }
   return { then: now, now, to }
 })

@@ -1,3 +1,4 @@
+import { charges } from './savings.js'
 import { writer } from './store.js'
 
 // Invented data for screenshots and for a look at the page without any logs of your own.
@@ -25,8 +26,9 @@ export function fillDemo(db, year) {
         let t = date.getTime() / 1000 + shift + (night ? 20 + rnd() * 7 : 9 + rnd() * rnd() * 13) * 3600, context = 14e3
         for (let i = 0, k = 12 + rnd() * 70 * heat * (share + .5) | 0; i < k; i++) {
           const out = 120 + rnd() ** 5 * 9000 | 0, fresh = 400 + rnd() * 2600 | 0
+          const use = { inp: fresh, cr: context | 0, cw: 0, out }, offers = PROVIDER[agent] === 'openrouter' ? charges(model, use) : []
           rows.get(agent).push({ key: `demo:${session}:${i}`, ts: t, provider: PROVIDER[agent], model, inp: fresh, cr: context | 0, cw: agent === 'claude-code' ? fresh * 2 : 0, out, session, sub,
-            project: 'demo-' + (d % 11), tools: [[`${session}:${i}`, pick(TOOLS)]], right: rnd() < .0016 * (month < 8 ? 2.4 : .3) ? 1 : 0 })
+            project: 'demo-' + (d % 11), cost: offers[(d + s) % (offers.length >> 1)], tools: [[`${session}:${i}`, pick(TOOLS)]], right: rnd() < .0016 * (month < 8 ? 2.4 : .3) ? 1 : 0 })
           context = context > 17e4 ? 3e4 : context + fresh + out
           t += 8 + rnd() * 90
         }
