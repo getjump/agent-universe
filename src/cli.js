@@ -31,6 +31,7 @@ Commands
   lang use <code>                make it the language of the page
   build                          build the site without opening it
   open [page]                    build, open in the browser and print the link
+  video                          a vertical video of the year, 27 seconds on the beat: watch it, save it as MP4
   serve                          give the site a http://127.0.0.1 link until Ctrl+C
   ask [task]                     start one of your coding agents on it: look for funny patterns,
                                  or your own task, for example: ask "translate the page into Polish"
@@ -177,7 +178,7 @@ export async function main(argv) {
       if (rest[0] !== 'new' || !rest[1]) throw new Error('use: agent-universe page new <name> [title]')
       return console.log(newPage(rest[1], rest.slice(2).join(' '), year || config.year || new Date().getFullYear(), lang))
     }
-    if (!['scan', 'data', 'insights', 'query', 'build', 'open', 'serve'].includes(cmd)) throw new Error(`unknown command "${cmd}". See agent-universe --help`)
+    if (!['scan', 'data', 'insights', 'query', 'build', 'open', 'video', 'serve'].includes(cmd)) throw new Error(`unknown command "${cmd}". See agent-universe --help`)
     if (!o.demo && !o['no-scan'] && cmd !== 'query') await runScan(db, config)
     if (cmd === 'scan') return
     if (cmd === 'query') {
@@ -199,6 +200,7 @@ export async function main(argv) {
     if (r.errors.length) process.exitCode = 1
     say(`${f.tok(r.data.total)} tokens, ${f.n(r.data.agents.length, 'agent')}, ${r.data.insights.length} findings for ${r.data.year}.`)
     let page = r.file
+    if (cmd === 'video') page = join(out, 'video.html')
     if (cmd === 'open' && rest[0]) {
       page = join(out, 'pages', rest[0].replace(/\.html$/, '') + '.html')
       if (!existsSync(page)) throw new Error(`there is no page "${rest[0]}" in ${paths.pages}`)
@@ -211,7 +213,7 @@ export async function main(argv) {
       return
     }
     console.log(link(page))
-    if (cmd === 'open' && !o['no-open'] && !await openInBrowser(link(page))) say('No browser here. Copy the link, or run: agent-universe serve')
+    if (cmd !== 'build' && !o['no-open'] && !await openInBrowser(link(page))) say('No browser here. Copy the link, or run: agent-universe serve')
     // Only a person who started the bare command is asked. Agents run commands by name.
     if (!positionals.length && !o.demo && !o['no-open'] && config.ask !== false && process.stdin.isTTY && process.stderr.isTTY && !process.env.CI && !process.env.CLAUDECODE)
       await ask('', 'Let a coding agent look for funnier patterns and make pages of them? It uses your own account.')

@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { zstdCompressSync } from 'node:zlib'
-import { fmt } from '../web/i18n.js'
+import { finding, fmt } from '../web/i18n.js'
 import { checkPack, newPack, packs } from '../src/lang.js'
 import { aggregate } from '../src/aggregate.js'
 import { installed } from '../src/ask.js'
@@ -300,4 +300,40 @@ test('demo: own findings and pages stay out, scripts parse', () => {
   assert.ok(!readFileSync(join(dir, 'index.html'), 'utf8').includes('PRIVATE'))
   const script = /<script type="module">([\s\S]*)<\/script>/.exec(readFileSync(join(dir, 'index.html'), 'utf8'))[1], file = put(dir, 'x.mjs', script)
   execFileSync(process.execPath, ['--check', file])
+})
+
+test('video: the script follows the year, speeds up and leaves money out', async () => {
+  const db = openStore(':memory:'), config = fillDemo(db, 2026), { data } = collect(db, { year: 2026, config, own: '' })
+  Object.assign(globalThis, { LANGS: packs(), fmt, finding })
+  const { FILM, filmMarks, filmScript } = await import('../web/film.js'), s = filmScript(data, 'en'), at = filmMarks(s).map(m => m.at)
+  assert.ok(at.every((b, i) => !i || b > at[i - 1]) && at.at(-1) < FILM.drop - .5)
+  const gaps = at.slice(2).map((b, i) => b - at[i + 1])
+  assert.ok(gaps.at(-1) < gaps[0])
+  assert.equal(s.models.length, 4)
+  assert.ok(s.credits.length >= s.models.length && s.finds.length >= 2)
+  assert.doesNotMatch(JSON.stringify({ ...s, days: 0 }), /\$|demo-/)
+})
+
+test('video: the beat finder hears the tempo and the drop', async () => {
+  const { beatGrid } = await import('../web/music.js'), dt = 220 / 22050, n = Math.round(150 / dt), low = new Float32Array(n), high = new Float32Array(n), p = 60 / 124, drop = .4 + 160 * p
+  for (let i = 0; i < n; i++) {
+    const t = i * dt, beat = (t - .4) / p, into = beat - Math.floor(beat), quiet = beat >= 144 && beat < 160
+    low[i] = t < .4 || quiet ? .002 : .1 + (beat >= 160 ? .35 : .15) * Math.exp(-into * 6)
+    high[i] = .01 + .1 * Math.exp(-(beat * 2 % 1) * 8)
+  }
+  const r = beatGrid(low, high, dt, 60)
+  assert.ok(Math.abs(r.bpm - 124) < .1, `${r.bpm}`)
+  assert.ok(Math.abs(r.drop - drop) < .04, `${r.drop} and ${drop}`)
+})
+
+test('video: the MP4 index points at the right bytes', async () => {
+  const { makeMp4 } = await import('../web/mp4.js'), part = (v, n) => new Uint8Array(n).fill(v)
+  const video = { scale: 90000, width: 1080, height: 1920, matrix: 1, config: part(1, 9), chunks: [5, 6, 7].map((v, i) => ({ data: part(v, 10 + i), time: i * 3000, duration: 3000, key: !i })) }
+  const audio = { scale: 48000, channels: 2, bitrate: 256000, config: part(2, 2), skip: 0, chunks: [8, 9].map((v, i) => ({ data: part(v, 4 + i), time: i * 1024, duration: 1024 })) }
+  const b = Buffer.from(await makeMp4({ video, audio }).arrayBuffer()), boxes = []
+  for (let i = 0; i < b.length; i += b.readUInt32BE(i)) boxes.push(b.toString('latin1', i + 4, i + 8))
+  assert.deepEqual(boxes, ['ftyp', 'moov', 'mdat'])
+  const firsts = []
+  for (let i = b.indexOf('stco'); i >= 0; i = b.indexOf('stco', i + 4)) for (let k = 0; k < b.readUInt32BE(i + 8); k++) firsts.push(b[b.readUInt32BE(i + 12 + k * 4)])
+  assert.deepEqual(firsts, [5, 6, 7, 8, 9])
 })

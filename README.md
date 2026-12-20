@@ -64,6 +64,19 @@ The same for posters, cut at the bottom here:
 
 The card and the poster of the year show no project names and no payments.
 
+## A video on the beat
+
+```bash
+npx github:getjump/agent-universe video
+```
+
+27 seconds, 9:16, for Reels, Shorts or TikTok: the year speeds up month by month until the drop, then every beat brings the next model, agent or finding. At the end all your models roll by as the cast. No project names, no payments.
+
+- Save it with the music it comes with, or without sound to add a song from the library of Instagram or TikTok.
+- Or give it your own audio file. The page finds the tempo and the drop, and moves every cut to them. The file stays on your computer.
+
+The browser draws and encodes the MP4 itself, so nothing needs to be installed. Saving both versions took 20 seconds on an M4 Pro. It is checked in Chrome on macOS. A browser that cannot encode the video or the sound says so on the page.
+
 ## Your language
 
 The page ships in English and Russian. For any other language ask your agent:

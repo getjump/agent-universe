@@ -72,9 +72,13 @@ This prints the path of a ready page with two sample charts and a "Save image" b
 
 The main page lists every page in that folder by itself. Then run `agent-universe open night-shift` and look at the result yourself if you can take screenshots.
 
+## Make a video
+
+`agent-universe video` opens a page with a 27 second vertical video of the year, cut on the beat. The user watches it there and saves it as MP4, with its own music or without sound. With an audio file of theirs the page finds the tempo and the drop and follows them. Offer it when they want to post their year. Do not download songs for them: Instagram and TikTok have licensed music in their own libraries.
+
 ## Translate the page
 
-The page ships in English and Russian. If the user writes to you in another language, offer to translate it, or do it when they ask. You are the translator: all words are in one JSON file of about 160 short texts.
+The page ships in English and Russian. If the user writes to you in another language, offer to translate it, or do it when they ask. You are the translator: all words are in one JSON file of about 220 short texts.
 
 ```bash
 agent-universe lang new de      # prints the path of a file with the English texts, and the plural forms

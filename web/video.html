@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Universe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Infant:wght@700&family=Golos+Text:wght@400;500;600&family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Unbounded:wght@500;700&display=swap">
+<style>
+/*@include base.css*/
+main{padding:24px max(5vw,16px) 60px}
+.in{max-width:1000px;display:grid;gap:28px 48px;align-items:start}
+nav{grid-column:1/-1}
+#film{display:block;width:100%;max-width:min(400px,calc((100svh - 130px)*9/16));margin:auto;aspect-ratio:9/16;border-radius:18px;background:#000;cursor:pointer}
+#acts{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 30px}
+h1{margin-bottom:14px}
+h2{font-size:19px;margin:0 0 8px}
+#song{display:grid;gap:12px;padding-top:24px;border-top:1px solid var(--line)}
+#song label{display:grid;gap:6px;color:var(--soft);font-size:15px}
+#song input{font:inherit;color:var(--ink);background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:11px 12px;max-width:100%;min-width:0}
+#after{width:110px}
+#state{min-height:1.5em;margin-top:18px;color:var(--soft)}
+progress{width:100%;accent-color:var(--coral)}
+@media(min-width:760px){.in{grid-template-columns:minmax(280px,400px) 1fr}#side{padding-top:20px}}
+</style>
+</head>
+<body>
+<main><div class="in">
+<nav><a href="index.html">Agent Universe</a></nav>
+<canvas id="film" width="540" height="960" tabindex="0" role="img"></canvas>
+<div id="side">
+  <h1 data-t="video"></h1>
+  <p class="lead" data-t="videoLead"></p>
+  <div id="acts">
+    <button type="button" id="play"></button>
+    <button type="button" class="main" id="saveSound" data-t="videoSound"></button>
+    <button type="button" id="saveMute" data-t="videoMute"></button>
+  </div>
+  <div id="song">
+    <h2 data-t="videoSong"></h2>
+    <p data-t="videoSongText"></p>
+    <label><span data-t="videoAfter"></span><input id="after" value="0:00" inputmode="numeric" autocomplete="off"></label>
+    <label><span data-t="videoFile"></span><input id="file" type="file" accept="audio/*,video/*"></label>
+  </div>
+  <p id="state" role="status"></p>
+  <progress id="bar" max="1" value="0" hidden></progress>
+</div>
+</div></main>
+<script type="application/json" id="data">null</script>
+<script type="module">
+/*@include lang*/
+/*@include i18n.js*/
+/*@include kit.js*/
+/*@include film.js*/
+/*@include music.js*/
+/*@include mp4.js*/
+const D = JSON.parse($('data').textContent), lang = LANGS[D.lang] ? D.lang : ['', ...navigator.languages].map(l => l.split('-')[0]).find(l => LANGS[l]) || 'en'
+const P = LANGS[lang], f = fmt(lang), t = (k, v) => f.fill(P.ui[k], v)
+document.documentElement.lang = P.locale; document.documentElement.dir = P.dir
+document.title = `${t('video')} - Agent Universe`
+for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t)
+$('film').setAttribute('aria-label', t('video'))
+const say = (text, share) => { $('state').textContent = text; $('bar').hidden = share == null; $('bar').value = share || 0 }
+const script = filmScript(D, lang)
+await Promise.all([document.fonts.load('700 100px "Cormorant Infant"', 'x19ЯЖ'), document.fonts.load('800 100px "Sofia Sans Extra Condensed"', 'x19ЯЖ')])
+const film = await makeFilm($('film'), script, { w: 540, h: 960 })
+
+// `from` is the second of the song where the film begins. The own track begins with the film.
+let score = { bpm: 124, from: 0 }, sound = null, player = null, speaker = null, busy = false
+const seconds = () => FILM.beats * 60 / score.bpm, own = () => makeMusic({ bpm: 124, beats: FILM.beats, marks: filmMarks(script).map(m => m.at) })
+const ready = async () => sound ||= await own()
+function stop() { if (!player) return; player.node.onended = null; player.node.stop(); player = null; $('play').textContent = t('videoPlay') }
+async function play() {
+  if (busy) return
+  if (player) return stop()
+  say(sound ? '' : t('videoWait'))
+  speaker ||= new AudioContext()
+  speaker.resume()
+  const node = speaker.createBufferSource()
+  node.buffer = await ready(); node.connect(speaker.destination)
+  say('')
+  const at = speaker.currentTime + .06
+  node.start(at); player = { node, at }; $('play').textContent = t('videoStop')
+  const tick = () => {
+    if (player?.node !== node) return
+    const s = speaker.currentTime - at
+    if (s >= seconds()) { stop(); return film.draw(54) }
+    film.draw(Math.max(0, s) / 60 * score.bpm)
+    requestAnimationFrame(tick)
+  }
+  tick()
+}
+// Cuts the song to the length of the film, with a short fade at both ends.
+function clip(song, from, length) {
+  const rate = 48000, C = new OfflineAudioContext(2, Math.round(length * rate), rate), s = C.createBufferSource(), g = C.createGain()
+  s.buffer = song; s.connect(g).connect(C.destination); s.start(0, from)
+  g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(1, .08); g.gain.setValueAtTime(1, length - .6); g.gain.linearRampToValueAtTime(0, length)
+  return C.startRendering()
+}
+$('file').onchange = async e => {
+  const file = e.target.files[0]
+  stop()
+  if (!file) { score = { bpm: 124, from: 0 }; sound = null; return say('') }
+  say(t('videoListen'))
+  try {
+    const after = $('after').value.split(':').reduce((s, v) => s * 60 + (parseFloat(v) || 0), 0), { bpm, drop, song } = await readSong(file, after)
+    score = { bpm, from: Math.max(0, drop - FILM.drop * 60 / bpm) }
+    sound = await clip(song, score.from, seconds())
+    say(t('videoFound', { bpm, drop: `${Math.floor(drop / 60)}:${String(Math.floor(drop % 60)).padStart(2, '0')}` }))
+  } catch { score = { bpm: 124, from: 0 }; sound = null; say(t('videoBad')) }
+}
+// The pictures are drawn once and serve both files.
+let picture = null
+async function render(withSound, progress) {
+  if (picture?.score !== score) {
+    const canvas = document.createElement('canvas')
+    canvas.width = FILM.w; canvas.height = FILM.h
+    const big = await makeFilm(canvas, script)
+    try { picture = { score, video: await encodePicture({ canvas, draw: big.draw, seconds: seconds(), beatAt: s => s / 60 * score.bpm, progress }) } } finally { big.close() }
+  }
+  return makeMp4({ video: picture.video, audio: withSound ? await encodeSound(await ready(), seconds()) : null })
+}
+async function save(withSound) {
+  if (busy) return
+  stop(); busy = true
+  try {
+    const blob = await render(withSound, p => say(t('videoWork', { share: p }), p)), a = document.createElement('a')
+    a.href = URL.createObjectURL(blob); a.download = `agent-universe-${D.year}${withSound ? '' : '-no-sound'}.mp4`; a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 6e4)
+    say(t('videoDone'))
+  } catch (e) { console.error(e); say(t('videoFail')) }
+  busy = false
+}
+$('play').textContent = t('videoPlay')
+$('play').onclick = $('film').onclick = play
+$('saveSound').onclick = () => save(true)
+$('saveMute').onclick = () => save(false)
+if (!await canSave(FILM.w, FILM.h)) { $('saveSound').disabled = $('saveMute').disabled = true; say(t('videoOld')) } else if (!await canSaveSound()) { $('saveSound').disabled = true; say(t('videoQuiet')) }
+film.draw(17.6)
+document.body.dataset.ready = '1'
+window.agentUniverse = { film, script, render, makeFilm, own }
+</script>
+</body>
+</html>

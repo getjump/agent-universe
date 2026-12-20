@@ -104,6 +104,7 @@ export function aggregate(db, { year, clock, plans = [] }) {
       id, name: nameOf(id), tok: a.tok, calls: a.calls, out: a.out, sub: a.sub, whole: a.whole, first: a.first, last: a.last, days: a.days.size,
       sessions: a.sessions.size, models: top(a.models).filter(([, v]) => v).slice(0, 5).map(([m, tok]) => ({ ...card(m), tok })),
     })),
+    names: real.map(([m]) => pretty(m)),
     models: real.slice(0, 12).map(([m, v]) => ({ ...card(m), tok: v.tok, calls: v.calls, agents: Object.fromEntries(v.agents) })),
     days: Object.fromEntries(active.map(d => [d, Object.fromEntries(days.get(d))])),
     plans: plans.filter(p => p.value > 0).map(p => ({ name: p.name, note: p.note, value: p.value, paid: sum(p.paid.map(w => w.usd)) })),

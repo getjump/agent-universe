@@ -69,9 +69,10 @@ export function build(db, { out = paths.site, pages = paths.pages, ...options } 
     writeFileSync(join(out, 'pages', file), html)
   }
   const title = fmt(langs[data.lang] || langs.en).fill((langs[data.lang] || langs.en).ui.title, data)
-  const index = fill(web('universe.html'), langs).replace('<title>Agent Universe</title>', () => `<title>${title.replace(/</g, '')}</title>`)
+  const page = name => fill(web(name), langs).replace('<title>Agent Universe</title>', () => `<title>${title.replace(/</g, '')}</title>`)
     .replace('<script type="application/json" id="data">null</script>', () => `<script type="application/json" id="data">${safe(data)}</script>`)
-  writeFileSync(join(out, 'index.html'), index)
+  writeFileSync(join(out, 'index.html'), page('universe.html'))
+  writeFileSync(join(out, 'video.html'), page('video.html'))
   return { data, years: all, errors, file: join(out, 'index.html') }
 }
 

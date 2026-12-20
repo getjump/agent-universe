@@ -133,7 +133,7 @@ function show(s) {
   for (const b of $('dots').children) b.setAttribute('aria-current', b.dataset.g === s.g)
   const last = at === steps.length - 1
   const save = `<button type="button" id="save" class="${s.main ? 'wide main' : ''}">${esc(t(s.main ? 'cardSave' : 'image'))}</button>`
-  $('acts').innerHTML = (s.main ? save : '')
+  $('acts').innerHTML = (s.main ? `${save}<a class="go" href="video.html">${esc(t('video'))}</a>` : '')
     + `<button type="button" class="${s.main ? '' : 'main'}" id="next">${esc(s.next || t('next'))}</button>${at ? `<button type="button" id="back">${esc(t('back'))}</button>` : ''}${s.main ? '' : save}`
   $('next').onclick = () => last ? $('agents').scrollIntoView() : go(at + 1)
   if (at) $('back').onclick = () => go(at - 1)
