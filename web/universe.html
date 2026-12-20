@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Universe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Unbounded:wght@500;700&display=swap">
+<style>
+/*@include base.css*/
+#stage{position:relative;height:100svh;min-height:560px;overflow:hidden;background:radial-gradient(circle at 50% 35%,#0f343b,#071a1f 60%)}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab}
+#tags span{position:absolute;left:0;top:0;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;padding:1px 7px;border-radius:6px;background:rgb(7 26 31/.72)}
+#hud{position:absolute;z-index:2;inset:16px 16px auto;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#hud div{display:flex;gap:8px}
+#hud .go,#lang{min-height:44px;padding:0 14px;font-size:14px}
+#lang{font:600 14px/1 "Golos Text",system-ui,sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--deep);color:var(--ink);padding:0 8px;max-width:130px}
+#dots{display:flex}
+#dots button{min-height:44px;width:26px;padding:0;border:0;background:none}
+#dots button::before{content:"";width:9px;height:9px;border-radius:50%;background:#41666b}
+#dots button[aria-current=true]::before{background:var(--coral);width:20px;border-radius:5px}
+#panel{position:absolute;left:0;right:0;bottom:0;padding:70px 20px max(22px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgb(7 26 31/.9) 26%,#071a1f)}
+#panel p{color:var(--soft);margin-top:10px;font-size:17px;max-width:46ch}
+#panel .big{font:700 clamp(34px,9vw,60px)/1.05 Unbounded,sans-serif;color:var(--coral);margin:0 0 8px}
+#extra{margin-top:12px}
+#acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;max-width:430px}
+#acts .wide{grid-column:1/-1}
+#extra .row{margin-top:7px}
+@media(max-width:360px){#hud .go{display:none}}
+@media(min-width:900px){#panel{right:auto;width:min(500px,44vw);top:0;display:flex;flex-direction:column;justify-content:center;padding:80px 20px 40px 5vw;background:linear-gradient(90deg,rgb(7 26 31/.88) 55%,transparent)}#hud{inset:20px 5vw auto}.two{grid-template-columns:1fr 1fr;gap:26px 56px!important}}
+section.band{padding:clamp(44px,7vw,84px) max(5vw,16px)}
+section.band.alt{background:var(--deep)}
+#findRows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:40px 48px}
+.find{display:grid;align-content:start;justify-items:start;gap:8px}
+.find h3{color:var(--soft);font:600 15px/1.3 "Golos Text",sans-serif}
+.find strong{font:700 clamp(25px,6vw,34px)/1.1 Unbounded,sans-serif;color:var(--coral);overflow-wrap:anywhere}
+.find p{color:var(--soft)}
+.find .cols{height:56px;width:100%}
+.find button{margin-top:4px}
+.sub{display:grid;gap:6px;align-content:start}
+.sub header{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.sub strong{font:700 26px/1 Unbounded,sans-serif;color:var(--coral);white-space:nowrap}
+.sub small{color:var(--soft);font-size:14px}
+.tip{gap:10px}
+.tip p{color:var(--soft)}
+.tip a{font-weight:600}
+#pick{margin-top:16px;min-height:3em;color:var(--soft)}#pick b{color:var(--ink)}
+.gap{margin-top:52px;margin-bottom:18px}
+ul{margin:0;padding-inline-start:1.1em;display:grid;gap:12px;max-width:74ch}
+li::marker{color:var(--coral)}
+#pageRows a{display:block;font-weight:600;padding:12px 0}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="tags" aria-hidden="true"></div>
+  <div id="hud"><nav id="dots"></nav><div><select id="lang"></select><a class="go" href="#agents" data-t="numbers"></a></div></div>
+  <div id="panel"><div aria-live="polite"><p class="big" id="bigLine" hidden></p><h1 id="title"></h1><p id="text"></p><div id="extra"></div></div><div id="acts"></div></div>
+</div>
+<main>
+<section class="band" id="agents"><div class="in"><h2 data-t="agents"></h2><p class="lead" id="agentsLead"></p><div class="list two" id="agentRows"></div></div></section>
+<section class="band" id="finds"><div class="in"><h2 data-t="finds"></h2><p class="lead" data-t="findsLead"></p><div id="findRows"></div></div></section>
+<section class="band" id="models"><div class="in"><h2 data-t="models"></h2><p class="lead" id="modelsLead"></p><div class="list two" id="modelRows"></div></div></section>
+<section class="band" id="plans"><div class="in"><h2 data-t="plans"></h2><p class="lead" data-t="plansLead"></p><div class="list two" id="planRows"></div></div></section>
+<section class="band" id="channels"><div class="in"><h2 data-t="channels"></h2><p class="lead" data-t="channelsLead"></p><div class="list two" id="channelRows"></div></div></section>
+<section class="band" id="savings"><div class="in"><h2 data-t="savings"></h2><p class="lead" data-t="savingsLead"></p><div class="list two" id="savingRows"></div></div></section>
+<section class="band" id="days"><div class="in"><h2 data-t="days"></h2><p class="lead" id="daysLead"></p><div class="heat" id="year" style="--n:31"></div><p id="pick"></p><h3 class="gap" data-t="hours"></h3><div id="hours"></div><div class="scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div><h3 class="gap" data-t="week"></h3><div id="week"></div></div></section>
+<section class="band" id="pages"><div class="in"><h2 data-t="pages"></h2><p class="lead" data-t="pagesLead"></p><div id="pageRows"></div></div></section>
+<section class="band" id="method"><div class="in"><h2 data-t="method"></h2><p class="lead" data-t="methodLead"></p><ul id="notes"></ul></div></section>
+</main>
+<script type="application/json" id="data">null</script>
+<script type="module">
+/*@include lang*/
+/*@include i18n.js*/
+/*@include kit.js*/
+/*@include card.js*/
+/*@include scene.js*/
+const D = JSON.parse($('data').textContent), A = D.agents, M = D.models, I = D.insights, withTok = A.filter(a => a.tok > 0)
+const agentName = id => A.find(a => a.id === id)?.name || id, dayTotal = d => Object.values(D.days[d] || {}).reduce((a, b) => a + b, 0)
+const key = 'agent-universe-lang:' + (D.lang || '')
+const remember = v => { try { return v === undefined ? localStorage.getItem(key) : localStorage.setItem(key, v) } catch { return null } }
+const known = code => code && (LANGS[code] ? code : Object.keys(LANGS).find(k => k.split('-')[0] === code.split('-')[0]))
+let lang = known(new URLSearchParams(location.search).get('lang')) || known(remember()) || known(D.lang) || (navigator.languages || []).map(known).find(Boolean) || 'en'
+// f formats numbers, t(key, values) gives a text from the language pack.
+let P, f, t, steps = [], at = 0, scene = null
+
+const ratio = p => p.value / p.paid, round = x => x < 10 ? Math.round(x * 10) / 10 : Math.round(x)
+const agentText = a => { const v = { name: a.name, tok: a.tok, share: a.tok / D.total, sessions: a.sessions, days: a.days, calls: a.calls, subs: a.sub / a.calls }
+  return t(!a.tok ? 'agentNoTokens' : a.sub > a.calls * .05 ? 'agentSubs' : 'agent', v) }
+const modelRows = a => a.models.slice(0, 3).map(m => row(m.n, f.tok(m.tok), m.tok / a.models[0].tok, lookOf(a.id).bar)).join('')
+const shotOf = view => scene && ((w, h) => scene.shot(view, w, h))
+const spec = x => { const s = finding(x, lang), named = Array.isArray(x.series?.[0]) ? x.series.slice(0, 4) : []
+  return { kicker: t('title', D), big: s.big, sub: s.title, text: s.text, shot: shotOf(x.view), rows: named.map(([name, v]) => ({ name, value: f.num(v), share: v / Math.max(...named.map(r => r[1])) })) } }
+const yearSpec = () => ({ kicker: t('title', D), big: f.tok(D.total), sub: t('cardSub', { models: D.nmodels, days: D.activeDays }), shot: shotOf('far'),
+  rows: withTok.slice(0, 3).map(a => ({ name: a.name, value: f.tok(a.tok), share: a.tok / withTok[0].tok, color: lookOf(a.id).bar })), lines: [t('cardModel', { name: M[0].n }), t('cardDay', D.big)] })
+const series = x => !x.series || Array.isArray(x.series[0]) ? '' : columns(x.series, (v, i) => x.series.length === 12 ? `${f.monthShort(i)}: ${f.tok(v)}` : f.num(v))
+const tip = (title, text, rows, repo) => `<div class="sub tip"><h3>${esc(title)}</h3><p>${esc(text)}</p>${rows}<p><a href="https://github.com/getjump/${repo}" target="_blank" rel="noopener">${repo}</a> ${esc(t(repo))}</p></div>`
+
+function makeSteps() {
+  const best = D.plans.toSorted((a, b) => ratio(b) - ratio(a)), main = Object.entries(D.big.by).sort((a, b) => b[1] - a[1])[0]
+  steps = [
+    { view: 'far', title: t('h1', D), text: t('intro', { agents: A.length, models: D.nmodels, days: D.activeDays }), next: t('start') },
+    { g: 'Agents', view: 'system', tags: 1, title: t('yours'), text: t('legend') },
+    ...withTok.slice(0, 3).map(a => ({ g: 'Agents', view: a.id, title: a.name, text: agentText(a), extra: modelRows(a) })),
+    { g: 'Models', view: 'moon', title: M[0].n, text: t('model', { tok: M[0].tok, share: M[0].tok / D.total }), extra: M.slice(1, 4).map(m => row(m.n, f.tok(m.tok), m.tok / M[0].tok)).join('') },
+    ...best.length ? [{ g: 'Plans', view: 'side', title: t(ratio(best[0]) >= 1.5 ? 'plan' : 'planLow', { ...best[0], x: round(ratio(best[0])) }), text: t('planText', best[0]),
+      extra: best.slice(0, 4).map(p => row(p.name, f.times(round(ratio(p))), ratio(p) / ratio(best[0]), 'var(--coral)')).join('') }] : [],
+    { g: 'Day', view: 'ring', title: t('big', D.big), text: t('bigText', { ...D.big, name: agentName(main[0]), share: main[1] / D.big.tok }) },
+    ...I.slice(0, 3).map(x => ({ g: 'Finds', view: x.view, ...finding(x, lang), save: () => openSaver(spec(x), `agent-universe-${x.id}`, lang) })),
+    { g: 'Card', view: 'far', title: t('card'), text: t('cardText'), next: t('numbers'), save: () => openSaver(yearSpec(), `agent-universe-${D.year}`, lang), main: 1 },
+  ]
+  $('dots').setAttribute('aria-label', t('steps'))
+  $('dots').innerHTML = [...new Set(steps.map(s => s.g).filter(Boolean))].map(g => `<button type="button" aria-label="${esc(t('step' + g))}" data-g="${g}"></button>`).join('')
+}
+function show(s) {
+  $('bigLine').hidden = !s.big
+  $('bigLine').textContent = s.big || ''
+  $('title').textContent = s.title; $('text').textContent = s.text; $('extra').innerHTML = s.extra || ''
+  for (const b of $('dots').children) b.setAttribute('aria-current', b.dataset.g === s.g)
+  const last = at === steps.length - 1
+  $('acts').innerHTML = (s.save ? `<button type="button" id="save" class="wide${s.main ? ' main' : ''}">${esc(t(s.main ? 'cardSave' : 'image'))}</button>` : '')
+    + `<button type="button" class="${s.main ? '' : 'main'}" id="next">${esc(s.next || t('next'))}</button>${at ? `<button type="button" id="back">${esc(t('back'))}</button>` : ''}`
+  $('next').onclick = () => last ? $('agents').scrollIntoView() : go(at + 1)
+  if (at) $('back').onclick = () => go(at - 1)
+  if (s.save) $('save').onclick = s.save
+  scene?.go(s.view, s.tags)
+}
+function go(i) { at = Math.max(0, Math.min(steps.length - 1, i)); show(steps[at]) }
+function openAgent(a) {
+  const i = steps.findIndex(s => s.view === a.id && s.g === 'Agents')
+  if (i >= 0) return go(i)
+  at = 1
+  show({ g: 'Agents', view: a.id, title: a.name, text: agentText(a), extra: modelRows(a) })
+}
+
+function report() {
+  const set = (id, html) => { $(id).innerHTML = html }, hide = (id, yes) => { $(id).hidden = yes }
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t)
+  const share = { calls: D.calls, subs: D.subcalls / D.calls, cached: D.cached / D.total }
+  $('agentsLead').textContent = t(D.subcalls ? 'agentsLeadSubs' : 'agentsLead', share)
+  set('agentRows', A.map(a => row(a.name, a.tok ? f.tok(a.tok) : t('noTokens'), a.tok / A[0].tok, lookOf(a.id).bar,
+    esc([a.calls && f.n(a.calls, 'answer'), f.n(a.sessions, 'session'), f.n(a.days, 'day'), a.first === a.last ? f.date(a.first) : t('range', { from: a.first, to: a.last })].filter(Boolean).join(', ') + '.'
+      + (a.models.length ? ' ' + t('often', { list: a.models.slice(0, 3).map(m => m.n) }) : '')))).join(''))
+  hide('finds', !I.length)
+  set('findRows', I.map((x, i) => { const s = finding(x, lang); return `<article class="find"><h3>${esc(s.title)}</h3><strong>${esc(s.big)}</strong><p>${esc(s.text)}</p>${series(x)}<button type="button" class="small" data-i="${i}">${esc(t('image'))}</button></article>` }).join(''))
+  $('modelsLead').textContent = t(M.length < D.nmodels ? 'modelsLeadTop' : 'modelsLead', { models: D.nmodels, labs: D.nlabs, shown: M.length })
+  set('modelRows', M.map(m => { const by = Object.entries(m.agents).sort((a, b) => b[1] - a[1]).filter(x => x[1] > m.tok / 500).slice(0, 4)
+    return row(m.n, f.tok(m.tok), m.tok / M[0].tok, lookOf(by[0][0]).bar, esc(`${m.lab ? m.lab + '. ' : ''}${by.map(x => `${agentName(x[0])} ${f.tok(x[1])}`).join(', ')}`)) }).join(''))
+  hide('plans', !D.plans.length)
+  set('planRows', D.plans.map(p => { const max = Math.max(p.value, p.paid)
+    return `<div class="sub"><header><h3>${esc(p.name)}</h3><strong>${f.times(round(ratio(p)))}</strong></header>${row(t('atApi'), f.usd(p.value), p.value / max)}${row(t('paid'), f.usd(p.paid), p.paid / max, 'var(--coral)')}${p.note ? `<small>${esc(local(p.note, lang))}</small>` : ''}</div>` }).join(''))
+  const ch = D.channels.filter(c => !c.plan), name = c => P.channels[c.id] || c.name || c.id
+  hide('channels', !ch.length)
+  set('channelRows', ch.map(c => row(name(c), c.usd ? f.usd(c.usd) : t('noPrice'), c.usd / (ch[0].usd || 1), 'var(--sea)', esc(t('tokens', c)))).join(''))
+  const { subagents: sub, router } = D.savings
+  hide('savings', !sub && !router)
+  set('savingRows', [
+    sub && tip(t('roles'), t('rolesText'), row(t('asIs'), f.usd(sub.usd), 1, 'var(--coral)') + sub.others.map(o => row(o.n, f.usd(o.usd), o.usd / sub.usd)).join(''), 'modelfit'),
+    router && tip(t('router'), t('routerText', { tok: router.tok, cached: router.cached / router.tok }), '', 'cheaproute'),
+  ].filter(Boolean).join(''))
+  $('daysLead').textContent = t('daysLead', { days: D.activeDays, streak: D.streak.n, end: D.streak.end })
+  const color = heatScale(Object.keys(D.days).map(dayTotal))
+  set('year', Array.from({ length: 12 }, (_, m) => `<div><span>${esc(f.monthShort(m))}</span>${Array.from({ length: new Date(D.year, m + 1, 0).getDate() }, (_, j) => {
+    const day = `${D.year}-${String(m + 1).padStart(2, '0')}-${String(j + 1).padStart(2, '0')}`, tok = dayTotal(day)
+    return `<button type="button" data-d="${day}" ${tok ? '' : 'tabindex="-1"'} aria-label="${esc(t('dayLine', { day, tok }))}" style="background:${color(tok)}"></button>` }).join('')}</div>`).join(''))
+  const pick = day => { const by = Object.entries(D.days[day] || {}).filter(x => x[1]).sort((a, b) => b[1] - a[1])
+    set('pick', `<b>${esc(t('dayLine', { day, tok: dayTotal(day) }))}</b> ${by.map(x => esc(`${agentName(x[0])} ${f.tok(x[1])}`)).join(', ') || esc(t('none'))}`) }
+  $('year').onclick = $('year').onmouseover = e => e.target.dataset.d && pick(e.target.dataset.d)
+  pick(D.big.day)
+  set('hours', columns(D.hours, (v, i) => `${i}:00 - ${f.n(v, 'answer')}`))
+  set('week', heat([1, 2, 3, 4, 5, 6, 0].map(d => [f.weekdayShort(d), D.week[d]]), (v, r, c) => `${c}:00 - ${f.n(v, 'answer')}`))
+  hide('pages', !D.pages.length)
+  set('pageRows', D.pages.map(p => `<a href="${esc(p.href)}">${esc(p.title)}</a>`).join(''))
+  const note = (id, v) => f.fill(P.notes[id], v), small = D.total / 1000
+  set('notes', [note('tokens', D), note('once'), D.estimated > 0 && note('estimated', D), ...A.filter(a => !a.tok).map(a => note('noTokens', a)), ...A.filter(a => a.whole && !a.calls).map(a => note('wholeOnly', a)),
+    D.aux > 0 && note('aux', D), note('prices', { date: D.priceDate }), D.unpriced > small && note('unpriced', D), note('noRank'), ...D.notes.map(n => local(n, lang))].filter(Boolean).map(n => `<li>${esc(n)}</li>`).join(''))
+  let alt = false
+  for (const s of document.querySelectorAll('section.band:not([hidden])')) { s.classList.toggle('alt', alt); alt = !alt }
+}
+function setLang(code) {
+  lang = code; P = LANGS[code]; f = fmt(P); t = (k, v) => f.fill(P.ui[k], v)
+  document.documentElement.lang = P.locale
+  document.documentElement.dir = P.dir
+  document.title = t('title', D)
+  $('lang').setAttribute('aria-label', t('language'))
+  $('lang').value = code
+  makeSteps(); report(); go(at)
+}
+$('lang').innerHTML = Object.entries(LANGS).map(([code, p]) => `<option value="${esc(code)}">${esc(p.name)}</option>`).join('')
+$('lang').onchange = e => { setLang(e.target.value); remember(lang) }
+$('dots').onclick = e => { const g = e.target.dataset.g; if (g) go(steps.findIndex(s => s.g === g)) }
+$('findRows').onclick = e => { const x = I[e.target.closest('button')?.dataset.i]; if (x) openSaver(spec(x), `agent-universe-${x.id}`, lang) }
+addEventListener('keydown', e => {
+  if (scrollY > innerHeight * .6 || document.querySelector('dialog[open]') || e.target.matches?.('select,input,textarea')) return
+  if (e.key === 'ArrowRight') go(at + 1)
+  if (e.key === 'ArrowLeft') go(at - 1)
+})
+at = +(/^#step-(\d+)$/.exec(location.hash)?.[1] || 0)
+setLang(lang)
+try { scene = await makeScene($('stage'), $('tags'), D, openAgent); go(at) } catch (e) { console.warn('3D is off:', e.message) }
+document.body.dataset.ready = '1'
+</script>
+</body>
+</html>

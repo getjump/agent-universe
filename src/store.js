@@ -1,0 +1,50 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
+process.removeAllListeners('warning')
+const { DatabaseSync } = await import('node:sqlite')
+
+export const HOME = process.env.AGENT_UNIVERSE_HOME || join(homedir(), '.agent-universe')
+const at = (...p) => join(HOME, ...p)
+export const paths = { db: at('events.db'), config: at('config.json'), insights: at('insights.json'), pages: at('pages'), lang: at('lang'), site: at('site'), imports: at('import') }
+
+const COLS = ['key', 'agent', 'provider', 'model', 'ts', 'inp', 'cr', 'cw', 'out', 'session', 'sub', 'cost', 'project', 'est', 'whole', 'aux', 'right']
+const q = c => `"${c}"`
+
+export function readJson(file, fallback) {
+  if (!existsSync(file)) return fallback
+  try { return JSON.parse(readFileSync(file, 'utf8')) } catch (e) { throw new Error(`${file}: ${e.message}`) }
+}
+export const writeJson = (file, v) => { mkdirSync(join(file, '..'), { recursive: true }); writeFileSync(file, JSON.stringify(v, null, 2) + '\n') }
+
+export function openStore(file = paths.db, { readOnly = false } = {}) {
+  if (file !== ':memory:') mkdirSync(join(file, '..'), { recursive: true })
+  const db = new DatabaseSync(file, { readOnly })
+  if (!readOnly) db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=OFF;
+    CREATE TABLE IF NOT EXISTS events(key TEXT PRIMARY KEY, agent TEXT, provider TEXT, model TEXT, ts REAL, inp INT, cr INT, cw INT, "out" INT,
+      session TEXT, sub INT, cost REAL, project TEXT, est INT, whole INT, aux INT, "right" INT) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS tools(id TEXT PRIMARY KEY, agent TEXT, model TEXT, ts REAL, session TEXT, name TEXT) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, stamp TEXT) WITHOUT ROWID;`)
+  return db
+}
+
+const n = v => Number.isFinite(+v) && +v > 0 ? Math.round(+v) : 0
+
+export function writer(db) {
+  const ev = db.prepare(`INSERT INTO events(${COLS.map(q)}) VALUES(${COLS.map(() => '?')}) ON CONFLICT(key) DO UPDATE SET
+    inp=iif(excluded."out">"out",excluded.inp,inp), cr=iif(excluded."out">"out",excluded.cr,cr), cw=iif(excluded."out">"out",excluded.cw,cw),
+    "out"=max("out",excluded."out"), ts=min(ts,excluded.ts), sub=max(sub,excluded.sub), cost=coalesce(cost,excluded.cost), project=coalesce(project,excluded.project),
+    "right"=max(coalesce("right",0),excluded."right")`)
+  const tool = db.prepare('INSERT OR IGNORE INTO tools VALUES(?,?,?,?,?,?)')
+  return (agentId, events) => {
+    db.exec('BEGIN')
+    for (const e of events) {
+      const agent = e.agent || agentId
+      ev.run(String(e.key), agent, e.provider ?? null, e.model ?? null, e.ts, n(e.inp), n(e.cr), n(e.cw), n(e.out), e.session ?? null,
+        e.sub ? 1 : 0, e.cost ?? null, e.project ?? null, e.est ? 1 : 0, e.whole ? 1 : 0, e.aux ? 1 : 0, e.right == null ? null : +!!e.right)
+      for (const [id, name] of e.tools || []) if (id && name) tool.run(`${agent}:${id}`, agent, e.model ?? null, e.ts, e.session ?? null, String(name).slice(0, 80))
+    }
+    db.exec('COMMIT')
+  }
+}

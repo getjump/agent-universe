@@ -1,0 +1,130 @@
+# Agent Universe
+
+A 3D year in review of your coding agents, made from the logs that are already on your computer. Every agent is a planet, its models are moons, its sessions are stones in the belt.
+
+![The tour with invented data](docs/tour.webp)
+
+```bash
+npx github:getjump/agent-universe
+```
+
+It reads the logs, builds a page and opens it in your browser. Node.js 22.15 or newer is the only requirement. To look at it with invented data first, add `--demo`.
+
+## Let your agent dig
+
+The best findings are the ones nobody programmed. Paste this into Claude Code, Codex, OpenCode, omp, Pi or any other agent that can run commands:
+
+```text
+Run `npx -y github:getjump/agent-universe guide` and follow it. Look for funny patterns
+in my coding agent logs, make pages for the best ones and open the result in my browser.
+```
+
+The guide tells the agent how to query the collected data, what usually turns out funny, how to add a finding and how to make a page of its own with charts. At the end it opens the browser or gives you a link.
+
+To keep the guide as a skill: `npx skills add getjump/agent-universe`
+
+## What you get
+
+- A tour in 3D: your agents, the model of the year, the busiest day, the oddest findings.
+- A report below it: agents, models, subscriptions, a map of the year, hours and weekdays.
+- About 20 detectors that speak up only when they find something. Examples: the longest run without a pause, how many agents worked at once, hours between a model's release and your first try, how often you were "absolutely right".
+- A "Save image" button on the year and on every finding: 4:5, 9:16 or 16:9, with save, copy and share. Images show no project names and no payments.
+
+![Cards that the page saves](docs/cards.webp)
+
+## Your language
+
+The page ships in English and Russian. For any other language ask your agent:
+
+```text
+Run `npx -y github:getjump/agent-universe guide` and translate the page into Polish.
+```
+
+It translates one JSON file, `lang check` finds what is missing or broken, and the page switches to the new language together with its numbers, dates, plural forms and writing direction. Good translations are welcome as pull requests to [`web/lang`](web/lang).
+
+## Agents
+
+| Checked on real logs | Written from the log format, tested on invented samples |
+| --- | --- |
+| Claude Code, Codex, OpenCode, Pi, omp, Antigravity CLI, Hermes, Command Code | Gemini CLI, Qwen Code, GitHub Copilot CLI, Crush, Goose, Cline, Roo Code, Kilo Code, Kilo CLI, Amp, Factory Droid, Kimi CLI, Mistral Vibe, Zed, Augment Code, Codebuff, Junie, Mux, OpenClaw, Grok Build, MiMo Code, Antigravity IDE, Senpi, gajae-code, Kimchi |
+
+Cursor keeps no token counts on your computer, so it gets a planet without numbers. Conductor runs are counted under the agent that did the work.
+
+`agent-universe agents` shows what was found on your computer. If an agent from the right column shows wrong numbers, please open an issue. A new agent is one small file, see [`src/adapters`](src/adapters/README.md).
+
+Something else entirely? If [tokscale](https://github.com/junhoyeo/tokscale) reads it, put the JSON from `tokscale graph --output` into `~/.agent-universe/import/`.
+
+## Where it could be cheaper
+
+The page also compares what your subagents cost with what the same tokens would cost on other models you already use. Two more tools of mine do something about it:
+
+- [modelfit](https://github.com/getjump/modelfit) picks a model for each agent role by benchmarks, price and speed, and shows what is cheaper without being worse. It knows the settings of omp and OpenCode.
+- [cheaproute](https://github.com/getjump/cheaproute) sends each OpenRouter model to the provider that is cheapest for your share of cache reads, and keeps the session there. It works in OpenCode, omp and Hermes Agent.
+
+And two for running agents: [airbag](https://github.com/getjump/airbag), a sandbox where an agent works without prompts and you review the result once, and [omp-session-presets](https://github.com/getjump/omp-session-presets), model presets for omp sessions.
+
+`"tips": false` in the settings hides this section of the page.
+
+## Privacy
+
+- Logs are opened read-only. Prompts, answers, code and credentials are not stored. The local database keeps token counts, model names, times, tool names, session ids and working folders.
+- Nothing is uploaded. The tool makes no network requests. The page loads three.js from jsDelivr and fonts from Google Fonts, without your data.
+- The page is a plain HTML file in `~/.agent-universe/site`. It contains your totals, so share it only if you want to.
+
+## How it counts
+
+- Tokens are fresh input, cache reads, cache writes and output together. Most of them are usually cache reads.
+- Every response counts once. Logs repeat lines, and forked sessions copy their history, so summing raw log lines gives too much.
+- API prices come from a saved copy of the OpenRouter catalog. If an agent logged its own cost, that number is used.
+- Claude Code deletes detailed logs after 30 days. Older days come from its own daily counter and are marked as an estimate. To keep more, raise `cleanupPeriodDays` in the settings of Claude Code.
+
+## Settings
+
+`~/.agent-universe/config.json`, all fields are optional:
+
+```json
+{
+  "lang": "en",
+  "plans": [
+    {
+      "name": "Claude Max",
+      "match": { "channel": "claude" },
+      "paid": [{ "from": "2026-03-01", "to": "2026-12-31", "usd": 1000 }]
+    }
+  ],
+  "roots": { "claude-code": ["/backup/old-laptop/.claude/projects"] },
+  "notes": ["March logs were lost."]
+}
+```
+
+`plans` adds the subscriptions section: what you paid next to what the same tokens cost at API prices. `match` takes `channel`, `agent` or `provider`, and `agent-universe data` prints the ids.
+
+<details>
+<summary>Commands</summary>
+
+```text
+agent-universe                 read the logs, build the page, open it in the browser
+agent-universe --demo          the same page with invented data
+agent-universe scan            read new logs
+agent-universe data            totals and findings as JSON
+agent-universe insights        findings as text
+agent-universe query "SELECT"  read-only SQL over the collected events
+agent-universe schema          tables and functions for query
+agent-universe add-insight     put your own finding on the page
+agent-universe page new <name> create an extra page
+agent-universe lang            languages: new, check, use
+agent-universe serve           give the page a local link
+agent-universe guide           instructions for a coding agent
+agent-universe agents          supported agents and what was found here
+
+--year 2026  --lang en  --out <folder>  --no-open  --no-scan  --port 4747  --host 127.0.0.1
+```
+
+</details>
+
+## Related
+
+- [tokscale](https://github.com/junhoyeo/tokscale) and [ccusage](https://github.com/ccusage/ccusage) are better for daily token and cost tracking. Tokscale's source was also a reference for several log formats here.
+- The idea of a year as a small universe comes from [OpenRouter Universe](https://openrouter.ai/universe).
+
+MIT license

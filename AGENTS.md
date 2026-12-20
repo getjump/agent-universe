@@ -1,0 +1,24 @@
+# Agent Universe
+
+A command line tool that reads local logs of coding agents and builds a 3D page. Node.js 22.15+, ES modules, no npm dependencies, no build step.
+
+If the user wants their own statistics, follow `skills/agent-universe/SKILL.md`. The rest of this file is for changing the code.
+
+## Map
+
+- `bin/agent-universe.js`, `src/cli.js`: commands
+- `src/adapters/`: one file per agent family. The contract is in `src/adapters/README.md`
+- `src/scan.js`, `src/worker.js`, `src/store.js`: incremental reading into `~/.agent-universe/events.db`
+- `src/aggregate.js`, `src/insights.js`, `src/models.js`, `src/clock.js`: totals, findings, model names and prices, local time
+- `src/build.js`, `web/`: the page. `/*@include file*/` pulls in files from `web/`
+- `src/lang.js`, `web/lang/*.json`, `web/i18n.js`: languages, plural forms, number and date formats
+- `src/demo.js`: invented data for screenshots and tests
+
+## Rules
+
+- `npm test` must pass. An adapter change needs a test with a small invented fixture.
+- Adapters never read or store prompt text, code or credentials. They open logs read-only.
+- A token is counted once: the same response in two files must get the same `key`.
+- Never commit real logs, real totals or screenshots of real data. Use `--demo`.
+- All words of the page live in `web/lang/en.json` and `web/lang/ru.json`, findings included. A new text goes into both. Another file in that folder is another language: `agent-universe lang check <code>` must be clean.
+- Punctuation in texts is plain ASCII.

@@ -1,0 +1,13 @@
+{
+  "name": "agent-universe",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A 3D year in review of your coding agents, made from local logs",
+  "type": "module",
+  "bin": { "agent-universe": "bin/agent-universe.js" },
+  "files": ["bin", "src", "web", "skills"],
+  "scripts": { "start": "node bin/agent-universe.js", "demo": "node bin/agent-universe.js --demo", "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=22.15" },
+  "repository": "github:getjump/agent-universe",
+  "license": "MIT"
+}

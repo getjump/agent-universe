@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{title}}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Unbounded:wght@500;700&display=swap">
+<style>
+/*@include base.css*/
+main{padding:clamp(28px,6vw,64px) max(5vw,16px) 80px}
+.in{max-width:820px}
+.big{font:700 clamp(44px,13vw,104px)/1 Unbounded,sans-serif;color:var(--coral);margin:28px 0 14px;overflow-wrap:anywhere}
+.in>h2{margin:56px 0 20px;font-size:22px}
+nav{margin-bottom:36px}
+</style>
+</head>
+<body>
+<main><div class="in">
+<nav><a href="../index.html">Agent Universe</a></nav>
+
+<h1>{{title}}</h1>
+<p class="big" id="big"></p>
+<p class="lead" id="lead"></p>
+<button type="button" class="main" id="save">Save image</button>
+
+<h2>By hour, local time</h2>
+<div id="hours"></div>
+<div class="scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+
+<h2>By model</h2>
+<div class="list" id="models"></div>
+</div></main>
+
+<!-- The build runs each data-sql query read-only and puts the rows here as JSON. Check a query first: agent-universe query "SELECT ..." -->
+<script type="application/json" id="q-hours" data-sql="SELECT cast(substr(local(ts),12,2) AS INT) h, count(*) n FROM events WHERE substr(local(ts),1,4)='{{year}}' AND NOT aux AND NOT whole GROUP BY 1">[]</script>
+<script type="application/json" id="q-models" data-sql="SELECT model(model) m, sum(inp+cr+cw+out) tokens, round(sum(price(model,inp,cr,cw,out,cost)),2) usd FROM events WHERE substr(local(ts),1,4)='{{year}}' GROUP BY 1 ORDER BY 2 DESC LIMIT 8">[]</script>
+
+<script type="module">
+/*@include lang*/
+/*@include i18n.js*/
+/*@include kit.js*/
+/*@include card.js*/
+// The words are yours to write in any language; `lang` sets numbers, dates and the save dialog.
+// Ready helpers: f.tok, f.num, f.usd, f.pct, f.n(5, 'session'), bars(rows, show), columns(values, title), heat(rows), row(...), openSaver(spec, name, lang).
+const lang = '{{lang}}', f = fmt(lang), rows = id => JSON.parse($(id).textContent)
+const hours = Array(24).fill(0)
+for (const r of rows('q-hours')) hours[r.h] = r.n
+const models = rows('q-models'), all = hours.reduce((a, b) => a + b, 0), peak = hours.indexOf(Math.max(...hours))
+
+const big = f.clock(peak), lead = `Your agents answer most at this hour: ${f.pct(hours[peak] / all)} of ${f.n(all, 'answer')}.`
+$('big').textContent = big
+$('lead').textContent = lead
+$('hours').innerHTML = columns(hours, (v, i) => `${i}:00 - ${f.n(v, 'answer')}`)
+$('models').innerHTML = bars(models.map(m => [m.m, m.tokens]), f.tok)
+$('save').onclick = () => openSaver({ kicker: document.title, big, text: lead, rows: models.slice(0, 4).map(m => ({ name: m.m, value: f.tok(m.tokens), share: m.tokens / models[0].tokens })) }, 'agent-universe-page', lang)
+document.documentElement.dir = LANGS[lang]?.dir || 'ltr'
+document.body.dataset.ready = '1'
+</script>
+</body>
+</html>
