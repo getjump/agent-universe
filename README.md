@@ -2,7 +2,7 @@
 
 A 3D year in review of your coding agents, made from the logs that are already on your computer. Every agent is a planet, its models are moons, its sessions are stones in the belt.
 
-![The tour with invented data](docs/tour.webp)
+![The tour with invented data](https://raw.githubusercontent.com/getjump/agent-universe/media/tour.webp)
 
 ```bash
 npx github:getjump/agent-universe
@@ -48,9 +48,19 @@ To keep the guide as a skill: `npx skills add getjump/agent-universe`
 - Cards to share: every screen of the tour and every finding as 4:5, 9:16 or 16:9, with save, copy and share.
 - Posters: the whole year, any section or any page your agent made as one tall picture. They look the same from a phone and from a wide screen.
 
-![Cards that the page saves](docs/cards.webp)
+<p align="center">
+  <a href="https://raw.githubusercontent.com/getjump/agent-universe/media/card-agent.webp"><img src="https://raw.githubusercontent.com/getjump/agent-universe/media/card-agent.webp" width="32%" alt="Card of one agent"></a>
+  <a href="https://raw.githubusercontent.com/getjump/agent-universe/media/card-day.webp"><img src="https://raw.githubusercontent.com/getjump/agent-universe/media/card-day.webp" width="32%" alt="Card of the busiest day"></a>
+  <a href="https://raw.githubusercontent.com/getjump/agent-universe/media/card-year.webp"><img src="https://raw.githubusercontent.com/getjump/agent-universe/media/card-year.webp" width="32%" alt="Card of the year"></a>
+</p>
 
-![Posters of three sections](docs/posters.webp)
+The same for posters, cut at the bottom here:
+
+<p align="center">
+  <a href="https://raw.githubusercontent.com/getjump/agent-universe/media/poster-year.webp"><img src="https://raw.githubusercontent.com/getjump/agent-universe/media/poster-year.webp" width="32%" alt="Poster of the year"></a>
+  <a href="https://raw.githubusercontent.com/getjump/agent-universe/media/poster-finds.webp"><img src="https://raw.githubusercontent.com/getjump/agent-universe/media/poster-finds.webp" width="32%" alt="Poster of the findings"></a>
+  <a href="https://raw.githubusercontent.com/getjump/agent-universe/media/poster-days.webp"><img src="https://raw.githubusercontent.com/getjump/agent-universe/media/poster-days.webp" width="32%" alt="Poster of the year by day"></a>
+</p>
 
 The card and the poster of the year show no project names and no payments.
 

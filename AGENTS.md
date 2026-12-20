@@ -22,5 +22,6 @@ If the user wants their own statistics, follow `skills/agent-universe/SKILL.md`.
 - Adapters never read or store prompt text, code or credentials. They open logs read-only.
 - A token is counted once: the same response in two files must get the same `key`.
 - Never commit real logs, real totals or screenshots of real data. Use `--demo`.
+- Pictures of the README live on the branch `media`, so that `npx` does not download them.
 - All words of the page live in `web/lang/en.json` and `web/lang/ru.json`, findings included. A new text goes into both. Another file in that folder is another language: `agent-universe lang check <code>` must be clean.
 - Punctuation in texts is plain ASCII.
