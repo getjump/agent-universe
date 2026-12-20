@@ -3,15 +3,17 @@ import { homedir, platform, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { constants as zc, zstdDecompressSync } from 'node:zlib'
+import { listen } from './phrase.js'
 
 process.removeAllListeners('warning')
 const { DatabaseSync } = await import('node:sqlite')
 
-export function makeCtx({ home = homedir(), env = process.env, os = platform(), roots = {} } = {}) {
+export function makeCtx({ home = homedir(), env = process.env, os = platform(), roots = {}, phrases } = {}) {
   const expand = p => p.replace(/^~(?=$|[\\/])/, home)
   const ctx = {
     home, env, os, expand,
     exists: existsSync,
+    says: listen(phrases),
 
     roots(id, ...defaults) {
       const all = [...defaults, ...(roots[id] || [])].filter(Boolean).map(expand)

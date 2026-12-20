@@ -1,7 +1,5 @@
 import { basename, join } from 'node:path'
 
-const RIGHT = /you(?:'|’)re (?:absolutely|completely|totally) right/i
-
 export function claudeEvent(d, { agent = 'claude-code', session, ts } = {}, ctx) {
   const m = d.message || {}, u = m.usage, t = ctx.epoch(d.timestamp || ts)
   if (d.type !== 'assistant' || !u || !m.model || m.model === '<synthetic>' || !t) return null
@@ -12,7 +10,7 @@ export function claudeEvent(d, { agent = 'claude-code', session, ts } = {}, ctx)
     // Subagents carry the session id of their parent, so the agent id is added to tell them apart.
     session: (d.sessionId || session) + (d.isSidechain ? '/' + (d.agentId || session) : ''), sub: d.isSidechain ? 1 : 0, project: d.cwd,
     tools: body.filter(b => b?.type === 'tool_use').map(b => [b.id, b.name]),
-    right: body.some(b => b?.type === 'text' && RIGHT.test(b.text)) ? 1 : 0,
+    right: ctx.says(body.map(b => b?.type === 'text' && b.text)),
   }
 }
 
@@ -21,12 +19,12 @@ function merge(map, e) {
   const p = map.get(e.key)
   if (!p) return map.set(e.key, e)
   if ((e.out || 0) > (p.out || 0)) for (const k of ['inp', 'cr', 'cw', 'out']) p[k] = e[k]
-  p.right ||= e.right
+  if (e.right != null) p.right |= e.right
   p.tools.push(...e.tools)
 }
 
 export default [{
-  id: 'claude-code', name: 'Claude Code', v: 1,
+  id: 'claude-code', name: 'Claude Code', v: 2, says: 1,
   find: ctx => ctx.roots('claude-code', ctx.env.CLAUDE_CONFIG_DIR && join(ctx.env.CLAUDE_CONFIG_DIR, 'projects'),
     '~/.claude/projects', '~/.config/claude/projects').flatMap(r => ctx.walk(r, /\.jsonl(\.zst)?$/)),
   *read(path, ctx) {
@@ -38,7 +36,7 @@ export default [{
     yield* best.values()
   },
 }, {
-  id: 'conductor', name: 'Conductor', v: 1,
+  id: 'conductor', name: 'Conductor', v: 2, says: 1,
   find: ctx => ctx.appData('com.conductor.app/conductor.db').filter(ctx.exists),
   read: (path, ctx) => ctx.db(path, db => {
     const best = new Map()

@@ -1,5 +1,6 @@
 import { nameOf } from './adapters/index.js'
 import { pretty } from './models.js'
+import { RIGHT } from './phrase.js'
 
 const top = map => [...map].sort((a, b) => b[1] - a[1])
 const sum = a => a.reduce((s, v) => s + v, 0)
@@ -52,7 +53,7 @@ const detectors = {
     return { score: 52, view: 'system', vars: { n, shell: shell / n, reads: kind(/^(read|read_file|view|grep|glob|ls|search|list_dir)$/) / edit }, series: rows.slice(0, 5).map(r => [r.name, r.n]) }
   },
   right({ t, right, checked }) {
-    if (t.right === 0 && checked > 2e4) return { id: 'rightZero', score: 61, view: 'system', vars: { checked } }
+    if (t.right === 0 && checked > 5e3) return { id: 'rightZero', score: 61, view: 'system', vars: { checked, langs: Object.keys(RIGHT).length } }
     if (t.right < 5) return null
     const [m, n] = top(right)[0]
     return { score: 50 + Math.min(40, t.right / 5), view: 'system', vars: { n: t.right, model: pretty(m), top: n } }

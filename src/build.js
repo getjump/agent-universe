@@ -35,6 +35,22 @@ export function query(db, sql) {
   return db.prepare(sql).all()
 }
 
+// The store of a count keeps one bit per phrase in "right".
+export function counted(db, phrases, year) {
+  const last = years(db, clockOf(db)).at(-1), y = year || last || new Date().getFullYear()
+  teach(db)
+  const from = `FROM events WHERE "right" IS NOT NULL AND NOT est AND NOT whole AND NOT aux AND local(ts) LIKE '${+y}-%'`
+  const by = (column, where) => Object.fromEntries(db.prepare(`SELECT ${column} k, count(*) n ${from} ${where} GROUP BY 1 ORDER BY 2 DESC`).all().map(r => [r.k, r.n]))
+  const total = where => db.prepare(`SELECT count(*) n ${from} ${where}`).get().n
+  return {
+    year: y, answers: total(''), answersByAgent: by('agent', ''), any: total('AND "right">0'),
+    phrases: phrases.map((phrase, i) => {
+      const where = `AND "right">>${i}&1`
+      return { phrase, answers: total(where), agents: by('agent', where), models: by('model(model)', where), months: by('substr(local(ts),1,7)', where) }
+    }),
+  }
+}
+
 export function collect(db, { year, lang, config = {}, own: mine = paths.insights } = {}) {
   const clock = clockOf(db), all = years(db, clock)
   const pick = year ? [year] : all.toReversed()
@@ -42,7 +58,7 @@ export function collect(db, { year, lang, config = {}, own: mine = paths.insight
     const got = aggregate(db, { year: y, clock, plans: config.plans || [] })
     if (!got) continue
     const own = ownInsights((mine ? readJson(mine, []) : []).filter(x => !x.year || x.year === y))
-    got.data.insights = [...own, ...insights(got.raw, db, y)]
+    got.data.insights = [...own, ...insights(got.raw, db, y).filter(i => !own.some(o => o.id === i.id))]
     got.data.channels.forEach(c => { c.name = CHANNELS[c.id] })
     if (config.tips === false) got.data.savings = {}
     got.data.notes = config.notes || []

@@ -1,11 +1,9 @@
 import { basename, dirname, join, relative } from 'node:path'
 
-const RIGHT = /you(?:'|’)re (?:absolutely|completely|totally) right/i
-
 // Pi and its forks share one session format: JSONL entries with message.usage.
 function family(id, name, prefix, dirs) {
   return {
-    id, name, v: 2,
+    id, name, v: 3, says: 1,
     find: ctx => ctx.roots(id, ...dirs(ctx)).flatMap(r => ctx.walk(r, /\.jsonl$/)),
     *read(path, ctx) {
       // A nested file belongs to a subagent: <project>/<session>/<Agent>.jsonl next to <project>/<session>.jsonl.
@@ -23,7 +21,7 @@ function family(id, name, prefix, dirs) {
           provider: m.provider, model: m.model, ts, inp, cr, cw: u.cacheWrite, out, cost: u.cost?.total,
           session: path, sub, project, aux: m === d ? 1 : 0, via: m.upstreamProvider,
           tools: body.filter(b => b?.type === 'toolCall').map(b => [b.id, b.name]),
-          right: body.some(b => b?.type === 'text' && RIGHT.test(b.text)) ? 1 : 0,
+          right: ctx.says(body.map(b => b?.type === 'text' && b.text)),
         }
       }
     },

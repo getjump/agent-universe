@@ -13,7 +13,7 @@ You run a tool on the user's computer. It reads the logs of their coding agents,
 
 1. Run `agent-universe scan`. The first run reads all logs and can take a minute.
 2. Run `agent-universe data --json`. It prints the totals and the findings the tool already has. Do not repeat those.
-3. Run `agent-universe schema`, then explore with `agent-universe query "SELECT ..."`. Try 8 to 15 queries.
+3. Run `agent-universe schema`, then explore with `agent-universe query "SELECT ..."`. Try 8 to 15 queries. For words the agents like to say use `agent-universe count`, see "Words" below.
 4. Choose the 2 to 4 best patterns. Put each one on the main page with `add-insight`.
 5. If a pattern needs more than one number, make a page for it with `page new`.
 6. Run `agent-universe open`. It opens the browser and prints a link. Give the user the link.
@@ -44,6 +44,19 @@ FROM events WHERE NOT est AND NOT whole AND NOT aux AND NOT sub GROUP BY 1 HAVIN
 SELECT model(model) m, name, count(*) n FROM tools GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 20
 ```
 
+## Words
+
+`agent-universe count "phrase" "another phrase"` tells how many answers contain each phrase, by agent, model and month. It prints numbers, never the text. It reads the logs again, so put up to 30 phrases into one call.
+
+People talk to their agents in their own language, and the answers are in it too. It can differ from the language of this conversation, of the page and of the code.
+
+1. Find the language. Start with the one the user writes to you in, and add English. If both give almost nothing, ask the user which language they use with their agents.
+2. Write the phrases the way a model says them in that language, not as a translation from English. The Russian for "you're absolutely right" is mostly the plain "ты прав" or "вы правы". Add the forms: polite and informal, gender, word order. Only whole words are found, upper and lower case are the same, and a phrase right after an opening quote is not counted.
+3. Good things to look for: agreeing, apologising, "now it really works", "done", "good question", the word the model cannot live without.
+4. `answers` is how many answers had text, `answersByAgent` shows which agents were read. Name those agents when you show the number. `any` counts an answer once even if it has several of the phrases.
+
+The finding "You're absolutely right" knows only the strong form of the phrase in about 30 languages. If `data` has `rightZero` or `right` and the user's language has its own usual way to say it, count that and replace the finding: `add-insight` with the `id` of a built-in finding takes its place.
+
 ## Add a finding
 
 ```bash
@@ -54,7 +67,7 @@ agent-universe add-insight '{"id":"one-shot","big":"412","title":"One question a
 - Write in the user's language. If the page is used in several, any of the three can be an object: `{"en": "...", "de": "..."}`.
 - `view` is what the 3D scene shows: `far`, `system`, `star`, `ring` (days of the year), `moon` (the top model), or an agent id.
 - `series` is optional: `[3, 9, 4]` for small bars, or `[["name", 3], ["other", 9]]` for named rows on the image.
-- The same `id` replaces the earlier version. The list is in `~/.agent-universe/insights.json`.
+- The same `id` replaces the earlier version, and the `id` of a built-in finding replaces that one. The list is in `~/.agent-universe/insights.json`.
 
 ## Make a page
 

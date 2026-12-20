@@ -12,7 +12,7 @@ function stamp(path, v) {
   return { size: m.size, text: [v, m.size, m.at, w.size, w.at].join(':') }
 }
 
-export async function scan(db, { roots, home, env, only, onProgress = () => {}, threads } = {}) {
+export async function scan(db, { roots, home, env, only, phrases, onProgress = () => {}, threads } = {}) {
   const ctx = makeCtx({ roots, home, env }), jobs = [], known = new Map(db.prepare('SELECT path,stamp FROM files').all().map(r => [r.path, r.stamp]))
   for (const a of adapters) {
     if (only && !only.includes(a.id)) continue
@@ -31,7 +31,7 @@ export async function scan(db, { roots, home, env, only, onProgress = () => {}, 
     const left = new Map(jobs.map(j => [`${j.id}|${j.path}`, j])), queue = [...jobs]
     const size = Math.max(1, Math.min(threads || Math.min(8, availableParallelism() - 1), jobs.length))
     await Promise.all(Array.from({ length: size }, () => new Promise((ok, fail) => {
-      const w = new Worker(new URL('./worker.js', import.meta.url), { workerData: { roots, home, env: env && { ...env } } })
+      const w = new Worker(new URL('./worker.js', import.meta.url), { workerData: { roots, home, phrases, env: env && { ...env } } })
       const next = () => { const j = queue.shift(); j ? w.postMessage({ id: j.id, path: j.path }) : w.terminate().then(ok) }
       w.on('error', fail)
       w.on('message', m => {

@@ -30,7 +30,7 @@ An event is one model response:
 | `est` | 1 if the numbers are estimated |
 | `whole` | 1 if the event is the total of a whole session, not one response. It is left out of response counts |
 | `aux` | 1 for short service calls the agent makes on its own |
-| `right` | 1 if the response says "you're absolutely right", 0 if not. Leave it out when the text is not checked |
+| `right` | `ctx.says([...texts of the response])`, and `says: 1` next to `v`. It checks for "you're absolutely right" in the languages of `src/phrase.js`, or for the words of `agent-universe count`. Leave it out when the adapter does not see the text |
 
 Missing numbers may be left out. Skip responses with no token counts, unless the agent never stores them.
 Never read or emit prompt text, code or credentials. Sources are read-only: use `ctx.db(path, fn)` for SQLite.

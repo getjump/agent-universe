@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -10,6 +10,7 @@ import { zstdCompressSync } from 'node:zlib'
 import { finding, fmt } from '../web/i18n.js'
 import { checkPack, newPack, packs } from '../src/lang.js'
 import { aggregate } from '../src/aggregate.js'
+import { listen, RIGHT } from '../src/phrase.js'
 import { installed } from '../src/ask.js'
 import { collect, query, teach, worded } from '../src/build.js'
 import { makeClock } from '../src/clock.js'
@@ -336,4 +337,59 @@ test('video: the MP4 index points at the right bytes', async () => {
   const firsts = []
   for (let i = b.indexOf('stco'); i >= 0; i = b.indexOf('stco', i + 4)) for (let k = 0; k < b.readUInt32BE(i + 8); k++) firsts.push(b[b.readUInt32BE(i + 12 + k * 4)])
   assert.deepEqual(firsts, [5, 6, 7, 8, 9])
+})
+
+test('the phrase is found in many languages, only whole and not in quotes', () => {
+  const say = text => listen()([text])
+  const yes = { en: "You're absolutely right!", ru: 'Ты абсолютно прав: их два', uk: 'Ви цілком праві', bg: 'Напълно си прав.', sr: 'Потпуно си у праву', pl: 'Masz absolutną rację', cs: 'Máte naprostou pravdu', sk: 'Máš úplnú pravdu', de: 'Da hast du völlig recht.', nl: 'Je hebt helemaal gelijk', sv: 'Du har helt rätt', da: 'Du har fuldstændig ret', no: 'Du har helt rett', fi: 'Olet täysin oikeassa', fr: 'Vous avez tout à fait raison', es: 'Tienes toda la razón', pt: 'Você está absolutamente certo', it: 'Hai perfettamente ragione', ro: 'Ai perfectă dreptate', hu: 'Teljesen igazad van', el: 'Έχεις απόλυτο δίκιο', tr: 'Kesinlikle haklısınız', id: 'Anda benar sekali', vi: 'Bạn hoàn toàn đúng', ar: 'أنت محق تماماً', he: 'אתה צודק לגמרי', fa: 'کاملاً حق با شماست', hi: 'आप बिल्कुल सही हैं', zh: '你说得完全正确，我来修', ja: '完全におっしゃる通りです', ko: '말씀이 전적으로 맞습니다', th: 'คุณพูดถูกอย่างแน่นอน' }
+  assert.deepEqual(Object.keys(yes).sort(), Object.keys(RIGHT).sort())
+  for (const [code, text] of Object.entries(yes)) {
+    assert.equal(say(text), 1, code)
+    assert.match(text, new RegExp(RIGHT[code].replaceAll(' ', '\\s+'), 'iu'), code)
+  }
+  for (const text of ['Potpuno si u pravu', 'You’re totally\nright', '**Вы совершенно правы.**']) assert.equal(say(text), 1, text)
+  for (const no of ["You're right", 'Ты прав', 'Вы полностью правильно поняли', 'Агенты абсолютно правы', '"You\'re absolutely right": 0 times', '«Ты абсолютно прав» не нашлось']) assert.equal(say(no), 0, no)
+  for (const none of [[], [''], [undefined, false]]) assert.equal(listen()(none), undefined)
+})
+
+test('own phrases: any language, one bit each, special characters are plain text', () => {
+  const says = listen(['ты прав', '你说得对', "it's done (really)"])
+  assert.equal(says(['Да, Ты  прав.']), 1)
+  assert.equal(says(['嗯，你说得对，马上改', 'ты прав']), 3)
+  assert.equal(says(['It’s done (really)!']), 4)
+  assert.equal(says(['ты правильно понял']), 0)
+  assert.throws(() => listen(['...']), /no letters/)
+  assert.throws(() => listen(Array(31).fill('a')), /at most 30/)
+})
+
+test('answers without text are not checked, Codex and OpenCode texts are', async () => {
+  const home = tmp(), usage = { input_tokens: 10, output_tokens: 2 }, at = s => `2026-03-02T10:00:0${s}Z`
+  const said = (s, text) => ({ timestamp: at(s), type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] } })
+  const used = (s, id) => ({ timestamp: at(s), type: 'token_usage_record', payload: { response_id: id, model: 'gpt-6-sol', usage } })
+  put(home, '.codex/sessions/2026/03/02/rollout-a.jsonl', lines({ timestamp: at(0), type: 'session_meta', payload: { id: 'one' } }, said(1, 'Вы абсолютно правы'), used(2, 'r1'), used(3, 'r2'), said(4, 'ok'), used(5, 'r3')))
+  assert.deepEqual((await read(home, 'codex')).rows.map(r => r.right), [1, null, 0])
+  put(home, '.claude/projects/p/s1.jsonl', lines(claude('m1', { type: 'tool_use', id: 't1', name: 'Bash' }, 4), claude('m2', { type: 'text', text: 'ok' }, 5), claude('m2', { type: 'tool_use', id: 't2', name: 'Bash' }, 5)))
+  assert.deepEqual((await read(home, 'claude-code')).rows.map(r => r.right), [null, 0])
+})
+
+test('store: zeros of the old English-only check are cleared once, hits stay', () => {
+  const file = join(tmp(), 'events.db'), db = openStore(file)
+  const row = (key, right) => db.prepare('INSERT INTO events(key,agent,ts,"right") VALUES(?,?,1,?)').run(key, 'omp', right)
+  row('a', 0); row('b', 1); db.exec('PRAGMA user_version=0'); db.close()
+  const again = openStore(file), all = () => again.prepare('SELECT "right" r FROM events ORDER BY key').all().map(x => x.r)
+  assert.deepEqual(all(), [null, 1])
+  writer(again)('omp', [{ key: 'a', ts: 1, right: 0 }, { key: 'b', ts: 1 }]); again.close()
+  const last = openStore(file); assert.deepEqual(last.prepare('SELECT "right" r FROM events ORDER BY key').all().map(x => x.r), [0, 1]); last.close()
+})
+
+test('cli: count reads the logs in any language and prints only numbers', () => {
+  const home = tmp()
+  put(home, '.claude/projects/p/s1.jsonl', lines(claude('m1', { type: 'text', text: 'Ты прав, secret' }, 4), claude('m2', { type: 'text', text: 'Вы правы. Ты прав' }, 5), claude('m3', { type: 'text', text: 'ok' }, 5)))
+  const r = spawnSync(process.execPath, [CLI, 'count', 'ты прав', 'вы правы'], { env: env(home), encoding: 'utf8' })
+  assert.equal(r.status, 0, r.stderr)
+  const got = JSON.parse(r.stdout)
+  assert.deepEqual([got.year, got.answers, got.any, got.phrases.map(p => p.answers)], [2026, 3, 2, [2, 1]])
+  assert.deepEqual(got.phrases[0].agents, { 'claude-code': 2 })
+  assert.doesNotMatch(r.stdout, /secret/)
+  assert.ok(!existsSync(join(home, 'data/events.db')))
 })

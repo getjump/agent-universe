@@ -2,11 +2,13 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { fmt } from '../web/i18n.js'
+import { adapters } from './adapters/index.js'
 import { choose, installed, request, self, start } from './ask.js'
-import { build, collect, newPage, query, supported, teach, worded } from './build.js'
+import { build, collect, counted, newPage, query, supported, teach, worded } from './build.js'
 import { makeCtx } from './ctx.js'
 import { fillDemo } from './demo.js'
 import { checkPack, codeOf, newPack, packs, pluralForms } from './lang.js'
+import { listen } from './phrase.js'
 import { scan } from './scan.js'
 import { link, openInBrowser, serve } from './show.js'
 import { HOME, openStore, paths, readJson, writeJson } from './store.js'
@@ -23,6 +25,7 @@ Commands
   insights                       findings as text
   query "SELECT ..."             read-only SQL over the collected events, prints JSON
   schema                         tables and functions for query
+  count "ты прав" "du hast recht"  how many answers say these words, in any language. Prints numbers, never the text
   add-insight '{"title": ...}'   put your own finding on the page
   page new <name> [title]        create an extra page in ${join(HOME, 'pages')}
   lang                           languages of the page
@@ -51,7 +54,8 @@ const SCHEMA = `events   one row per model response
   est                   1 = estimated day total, not a real response
   whole                 1 = total of a whole session, not one response
   aux                   1 = short service call made by the agent itself
-  "right"               1 = the text says "you're absolutely right", NULL = text not checked
+  "right"               1 = the text says "you're absolutely right" in one of the known languages, NULL = no text or not checked.
+                        For other words use: agent-universe count "..."
   via                   the company that ran the model behind OpenRouter, NULL = not logged
 tools    one row per tool call: id, agent, model, ts, session, name
 
@@ -64,10 +68,10 @@ For counts of responses add: WHERE NOT est AND NOT whole AND NOT aux`
 
 const say = s => process.stderr.write(s + '\n')
 
-async function runScan(db, config) {
+async function runScan(db, config, more = {}) {
   const tty = process.stderr.isTTY, started = Date.now()
   let last = 0
-  const r = await scan(db, { roots: config.roots, onProgress(p) {
+  const r = await scan(db, { roots: config.roots, ...more, onProgress(p) {
     if (p.error) return say(p.error)
     if (tty && (Date.now() - last > 120 || p.files === p.of)) { last = Date.now(); process.stderr.write(`\r\x1b[KReading logs: ${p.files} of ${p.of} files, ${Math.floor(p.share * 100)}%`) }
   } })
@@ -128,6 +132,14 @@ export async function main(argv) {
     let config = readJson(paths.config, {})
     const langs = packs(), lang = codeOf(o.lang || config.lang)
     if (lang && !langs[lang]) throw new Error(`there is no language "${lang}". Available: ${Object.keys(langs).join(', ')}. Add one with: agent-universe lang new ${lang}`)
+    if (cmd === 'count') {
+      if (!rest.length) throw new Error('use: agent-universe count "first phrase" "second phrase"')
+      if (o.demo) throw new Error('the demo has no texts to count in')
+      listen(rest)
+      const memory = openStore(':memory:')
+      await runScan(memory, config, { phrases: rest, only: adapters.filter(a => a.says).map(a => a.id) })
+      return console.log(JSON.stringify(counted(memory, rest, year || config.year), null, 1))
+    }
     const db = openStore(o.demo ? ':memory:' : paths.db)
     if (o.demo) config = { ...fillDemo(db, year || 2026), lang: config.lang }
     const options = { year: year || config.year, lang, config, ...(o.demo ? { pages: '', own: '' } : {}) }

@@ -165,7 +165,7 @@
     "books": { "title": "War and Peace", "big": "{n|times}", "text": "Models wrote {out|tok} tokens for you. That is about this many copies of the novel." },
     "tools": { "title": "Tool calls", "big": "{n|num}", "text": "{shell|pct} of them were terminal commands. For every file edit there were {reads|dec} reads and searches." },
     "right": { "title": "You're absolutely right", "big": "{n|time}", "text": "That is how often your agents agreed with you wholeheartedly. {model} led with {top|num}." },
-    "rightZero": { "title": "You're absolutely right", "big": "0", "text": "That is how often your agents wrote it in {checked|answer}. The meme outlived the habit." },
+    "rightZero": { "title": "You're absolutely right", "big": "0", "text": "That is how often your agents wrote it in {checked|answer}. Languages checked: {langs|num}. The meme is louder than your agents." },
     "travel": { "title": "Coding on the road", "big": "{n|zone}", "text": "Your agents travelled with you. Clocks in the logs were set to {list}." },
     "weekend": { "title": "What weekend", "big": "{share|pct}", "text": "That share of responses fell on Saturday and Sunday. An even week would give 29%." },
     "weekday": { "title": "Day of the week", "big": "{wd|weekday}", "text": "It got {share|pct} of all responses." },
