@@ -90,6 +90,7 @@ export function makeCtx({ home = homedir(), env = process.env, os = platform(), 
       if (typeof x === 'bigint') x = Number(x)
       if (typeof x === 'string' && /^\d+(\.\d+)?$/.test(x)) x = +x
       if (typeof x === 'number') return x > 1e17 ? x / 1e9 : x > 1e14 ? x / 1e6 : x > 1e11 ? x / 1e3 : x > 0 ? x : null
+      if (typeof x !== 'string') return null
       const t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(x) ? x : x.replace(' ', 'T') + 'Z')
       return Number.isNaN(t) ? null : t / 1000
     },

@@ -12,6 +12,17 @@ import { paths, readJson } from './store.js'
 const web = name => readFileSync(new URL('../web/' + name, import.meta.url), 'utf8')
 const fill = (html, langs) => html.replace('/*@include lang*/', () => `const LANGS = ${safe(langs)}`).replace(/\/\*@include ([\w.]+)\*\//g, (_, name) => web(name).replace(/^export .*$/gm, '').trim())
 const safe = v => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '')
+// The pages hold personal totals, so they can load three.js and the fonts and nothing else, and have nowhere to send a request.
+// three.js must match its npm package. jsDelivr makes the .min.js files itself and they can change, so the originals are used.
+const THREE = 'https://cdn.jsdelivr.net/npm/three@0.186.0/build/'
+const HASHES = { 'three.module.js': 'sha384-m8JoFX52V6NGv2usipnlLJKnJfL7IE8dbniPDDCSGSQv3Hm4n6PjfV6syVwfuoRc', 'three.core.js': 'sha384-mdKeCwPEcbDvzaxwhm+MVuLoMou+E7jQqrs4tmu/n8HBYPGI1kZt0MkJxlMR4zFM' }
+const CSP = `default-src 'none'; script-src 'unsafe-inline' ${THREE}; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; base-uri 'none'; form-action 'none'`
+const MAP = JSON.stringify({ imports: { three: THREE + 'three.module.js' }, integrity: Object.fromEntries(Object.entries(HASHES).map(([f, h]) => [THREE + f, h])) })
+function guard(html) {
+  const tags = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}">${html.includes("import('three')") ? `<script type="importmap">${MAP}</script>` : ''}`
+  const at = /<head\b[^>]*>/i.exec(html) || /<!doctype[^>]*>/i.exec(html), i = at ? at.index + at[0].length : 0
+  return html.slice(0, i) + '\n' + tags + html.slice(i)
+}
 const CHANNELS = {
   openrouter: 'OpenRouter', 'opencode-go': 'OpenCode Go', 'command-code': 'Command Code', commandcode: 'Command Code', zai: 'Z.ai', google: 'Google', 'github-copilot': 'GitHub Copilot', moonshot: 'Moonshot',
   deepseek: 'DeepSeek', mistralai: 'Mistral', xai: 'xAI', alibaba: 'Alibaba', venice: 'Venice', typesafe: 'Typesafe', groq: 'Groq', bedrock: 'Amazon Bedrock',
@@ -82,10 +93,10 @@ export function build(db, { out = paths.site, pages = paths.pages, ...options } 
     const html = fill(readFileSync(join(pages, file), 'utf8'), langs).replace(/(<script\b[^>]*\bdata-sql="([^"]+)"[^>]*>)[^<]*(<\/script>)/g, (all, open, sql, close) => {
       try { return open + safe(query(db, sql.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'))) + close } catch (e) { errors.push(`${file}: ${e.message}\n  ${sql}`); return open + '[]' + close }
     })
-    writeFileSync(join(out, 'pages', file), html)
+    writeFileSync(join(out, 'pages', file), guard(html))
   }
   const title = fmt(langs[data.lang] || langs.en).fill((langs[data.lang] || langs.en).ui.title, data)
-  const page = name => fill(web(name), langs).replace('<title>Agent Universe</title>', () => `<title>${title.replace(/</g, '')}</title>`)
+  const page = name => guard(fill(web(name), langs)).replace('<title>Agent Universe</title>', () => `<title>${title.replace(/</g, '')}</title>`)
     .replace('<script type="application/json" id="data">null</script>', () => `<script type="application/json" id="data">${safe(data)}</script>`)
   writeFileSync(join(out, 'index.html'), page('universe.html'))
   writeFileSync(join(out, 'video.html'), page('video.html'))

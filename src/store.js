@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -18,10 +18,18 @@ export function readJson(file, fallback) {
 }
 export const writeJson = (file, v) => { mkdirSync(join(file, '..'), { recursive: true }); writeFileSync(file, JSON.stringify(v, null, 2) + '\n') }
 
+// The store names folders and tools, so other accounts on this computer are kept out. A folder chosen with AGENT_UNIVERSE_HOME keeps its own mode.
+const restrict = (path, mode) => { try { chmodSync(path, mode) } catch {} }
+export function makeHome() {
+  mkdirSync(HOME, { recursive: true, mode: 0o700 })
+  if (!process.env.AGENT_UNIVERSE_HOME) restrict(HOME, 0o700)
+}
+
 export function openStore(file = paths.db, { readOnly = false } = {}) {
   if (file !== ':memory:') mkdirSync(join(file, '..'), { recursive: true })
   const db = new DatabaseSync(file, { readOnly })
   db.exec('PRAGMA busy_timeout=20000')
+  if (file !== ':memory:' && !readOnly) restrict(file, 0o600)
   if (!readOnly) db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=OFF;
     CREATE TABLE IF NOT EXISTS events(key TEXT PRIMARY KEY, agent TEXT, provider TEXT, model TEXT, ts REAL, inp INT, cr INT, cw INT, "out" INT,
       session TEXT, sub INT, cost REAL, project TEXT, est INT, whole INT, aux INT, "right" INT, via TEXT) WITHOUT ROWID;
@@ -33,7 +41,10 @@ export function openStore(file = paths.db, { readOnly = false } = {}) {
   return db
 }
 
+// Logs are written by other programs, so a field can hold anything. A value of the wrong kind is left out, the rest of the line stays.
 const n = v => Number.isFinite(+v) && +v > 0 ? Math.round(+v) : 0
+const s = v => typeof v === 'string' ? v : typeof v === 'number' ? String(v) : null
+const usd = v => /^(number|string)$/.test(typeof v) && v !== '' && Number.isFinite(+v) ? +v : null
 
 export function writer(db) {
   const ev = db.prepare(`INSERT INTO events(${COLS.map(q)}) VALUES(${COLS.map(() => '?')}) ON CONFLICT(key) DO UPDATE SET
@@ -43,12 +54,18 @@ export function writer(db) {
   const tool = db.prepare('INSERT OR IGNORE INTO tools VALUES(?,?,?,?,?,?)')
   return (agentId, events) => {
     db.exec('BEGIN')
-    for (const e of events) {
-      const agent = e.agent || agentId
-      ev.run(String(e.key), agent, e.provider ?? null, e.model ?? null, e.ts, n(e.inp), n(e.cr), n(e.cw), n(e.out), e.session ?? null,
-        e.sub ? 1 : 0, e.cost ?? null, e.project ?? null, e.est ? 1 : 0, e.whole ? 1 : 0, e.aux ? 1 : 0, e.right == null ? null : e.right | 0, e.via ?? null)
-      for (const [id, name] of e.tools || []) if (id && name) tool.run(`${agent}:${id}`, agent, e.model ?? null, e.ts, e.session ?? null, String(name).slice(0, 80))
+    try {
+      for (const e of events) {
+        const agent = s(e.agent) || agentId, model = s(e.model), session = s(e.session), ts = +e.ts
+        if (!(ts > 0 && ts < 4.1e9)) continue
+        ev.run(String(e.key), agent, s(e.provider), model, ts, n(e.inp), n(e.cr), n(e.cw), n(e.out), session,
+          e.sub ? 1 : 0, usd(e.cost), s(e.project), e.est ? 1 : 0, e.whole ? 1 : 0, e.aux ? 1 : 0, e.right == null ? null : e.right | 0, s(e.via))
+        for (const [id, name] of e.tools || []) if (id && typeof name === 'string' && name) tool.run(`${agent}:${id}`, agent, model, ts, session, name.slice(0, 80))
+      }
+      db.exec('COMMIT')
+    } catch (x) {
+      try { db.exec('ROLLBACK') } catch {}
+      throw x
     }
-    db.exec('COMMIT')
   }
 }

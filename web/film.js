@@ -56,7 +56,7 @@ const WORLD = `varying vec3 vP,vN,vL;varying float vS;
 `
 
 async function makeFilm(canvas, script, { w = FILM.w, h = FILM.h } = {}) {
-  const T = await import('https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.min.js')
+  const T = await import('three')
   const R = new T.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' })
   R.setPixelRatio(1); R.setSize(w, h, false); R.outputColorSpace = T.LinearSRGBColorSpace
   const cam = new T.PerspectiveCamera(60, w / h, .1, 900), rgb = s => new T.Vector3(...[1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16) / 255))

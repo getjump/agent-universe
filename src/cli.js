@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { fmt } from '../web/i18n.js'
@@ -11,7 +11,7 @@ import { checkPack, codeOf, newPack, packs, pluralForms } from './lang.js'
 import { listen } from './phrase.js'
 import { scan } from './scan.js'
 import { link, openInBrowser, serve } from './show.js'
-import { HOME, openStore, paths, readJson, writeJson } from './store.js'
+import { HOME, makeHome, openStore, paths, readJson, writeJson } from './store.js'
 
 const HELP = `agent-universe - a 3D year in review of your coding agents, made from local logs
 
@@ -100,6 +100,7 @@ export async function main(argv) {
   if (o.year && !(year > 2000 && year < 2100)) { say('--year must look like 2026'); process.exitCode = 2; return }
 
   try {
+    makeHome()
     if (cmd === 'add-insight') {
       const x = JSON.parse(rest[0] || '')
       for (const k of ['title', 'big', 'text']) if (!x[k]) throw new Error(`the finding needs "${k}"`)
@@ -163,7 +164,6 @@ export async function main(argv) {
       const before = mine()
       db.close()
       say(`Starting ${helper.name} in ${HOME}. It works with your own account and may first ask whether you trust this folder. Leave it when it is done.`)
-      mkdirSync(HOME, { recursive: true })
       await start(helper, text, HOME)
       const after = mine(), again = openStore(paths.db), r = build(again, { ...options, config: readJson(paths.config, {}), lang: codeOf(o.lang || readJson(paths.config, {}).lang), out: paths.site })
       again.close()

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -12,7 +12,7 @@ import { checkPack, newPack, packs } from '../src/lang.js'
 import { aggregate } from '../src/aggregate.js'
 import { listen, RIGHT } from '../src/phrase.js'
 import { installed } from '../src/ask.js'
-import { collect, query, teach, worded } from '../src/build.js'
+import { build, collect, query, teach, worded } from '../src/build.js'
 import { makeClock } from '../src/clock.js'
 import { fillDemo } from '../src/demo.js'
 import { apiCost, norm, pretty, priced, released } from '../src/models.js'
@@ -392,4 +392,67 @@ test('cli: count reads the logs in any language and prints only numbers', () => 
   assert.deepEqual(got.phrases[0].agents, { 'claude-code': 2 })
   assert.doesNotMatch(r.stdout, /secret/)
   assert.ok(!existsSync(join(home, 'data/events.db')))
+})
+
+test('a log with fields of the wrong kind never stops the scan, its other lines count', async () => {
+  const home = tmp(), odd = [{ a: 1 }, [1], 5, '', true, null, 1e999], good = claude('good', { type: 'tool_use', id: 't', name: 'Bash' }, 40)
+  const spoil = (o, path = []) => Object.entries(o).flatMap(([k, v]) => [...odd.map(x => [[...path, k], x]), ...(v && typeof v === 'object' ? spoil(v, [...path, k]) : [])])
+  const all = spoil(good)
+  all.forEach(([path, value], i) => {
+    const bad = structuredClone(good), at = path.slice(0, -1).reduce((o, k) => o[k], bad)
+    bad.message.id = 'bad' + i; at[path.at(-1)] = value
+    put(home, `.claude/projects/p/${i}.jsonl`, lines({ ...good, message: { ...good.message, id: 'first' + i } }, bad))
+  })
+  put(home, '.claude/stats-cache.json', '{"dailyModelTokens":[{"date":{}}],"modelUsage":{}}')
+  const db = openStore(':memory:'), r = await scan(db, { home, env: {}, threads: 2, only: ['claude-code'] })
+  assert.ok(r.errors.some(e => e.startsWith('stats-cache.json')))
+  assert.equal(db.prepare("SELECT count(*) n FROM events WHERE key LIKE 'c:first%'").get().n, all.length)
+  assert.equal(db.prepare("SELECT count(*) n FROM events WHERE typeof(project) NOT IN ('text','null') OR typeof(model) NOT IN ('text','null') OR typeof(ts)<>'real'").get().n, 0)
+  assert.ok(collect(db, { year: 2026, own: '' }).data.total > 0)
+})
+
+test('store: a failed batch leaves nothing behind and the next one works', () => {
+  const db = openStore(':memory:'), write = writer(db), e = key => ({ key, ts: 2e9, out: 1 })
+  assert.throws(() => write('pi', [e('a'), { ...e('b'), tools: {} }]))
+  write('pi', [e('c'), { ...e('d'), ts: 'soon' }, { ...e('e'), ts: 9e12 }])
+  assert.deepEqual(db.prepare('SELECT key FROM events').all().map(r => r.key), ['c'])
+})
+
+test('tools: names of connectors stay out of the findings', () => {
+  const db = openStore(':memory:'), ts = Date.UTC(2026, 5, 5, 12) / 1000
+  const names = { mcp__health_app__get_sleep: 400, gmail_search: 350, 'bank.transfer': 340, Bash: 300, Read: 90, Edit: 50 }
+  writer(db)('claude-code', [{ key: 'a', ts, model: 'claude-opus-4-8', inp: 10, out: 5, session: 's', tools: Object.entries(names).flatMap(([n, k]) => Array.from({ length: k }, (_, i) => [n + i, n])) }])
+  const { data } = collect(db, { year: 2026, own: '' }), found = data.insights.find(i => i.id === 'tools')
+  assert.deepEqual(found.series, [['bash', 300], ['read', 90], ['edit', 50]])
+  assert.equal(found.vars.n, 1530)
+  assert.doesNotMatch(JSON.stringify(data), /health|gmail|bank/)
+})
+
+test('build: every page blocks requests and checks three.js', () => {
+  const dir = tmp(), db = openStore(':memory:'), out = join(dir, 'site'), read = f => readFileSync(join(out, f), 'utf8')
+  fillDemo(db, 2026)
+  put(dir, 'pages/own.html', '<!DOCTYPE html><html><head><script>1</script><title>Own</title></head></html>')
+  put(dir, 'pages/bare.html', '<!DOCTYPE html><title>Bare</title>')
+  build(db, { year: 2026, own: '', out, pages: join(dir, 'pages') })
+  for (const f of ['index.html', 'video.html', 'pages/own.html', 'pages/bare.html']) {
+    const html = read(f), at = html.indexOf('http-equiv="Content-Security-Policy"')
+    assert.match(html, /content="default-src 'none'; script-src 'unsafe-inline' https:\/\/cdn\.jsdelivr\.net\/npm\/three@[\d.]+\/build\/;/, f)
+    assert.ok(at > 0 && (html.indexOf('<script') < 0 || at < html.indexOf('<script')), f)
+  }
+  for (const f of ['index.html', 'video.html']) {
+    const html = read(f), map = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(html)[1])
+    assert.match(map.integrity[map.imports.three], /^sha384-[\w+/]{64}$/)
+    assert.equal(Object.keys(map.integrity).length, 2)
+    assert.ok(html.indexOf('importmap') < html.indexOf('type="module"'))
+    assert.doesNotMatch(html, /import\('https?:/)
+  }
+  assert.doesNotMatch(read('pages/own.html'), /importmap/)
+})
+
+test('cli: other accounts cannot open the data', { skip: process.platform === 'win32' }, () => {
+  const home = tmp(), { AGENT_UNIVERSE_HOME, ...plain } = env(home), mode = f => statSync(join(home, f)).mode & 0o777
+  put(home, '.claude/projects/p/s1.jsonl', lines(claude('m1', { type: 'text', text: 'ok' }, 4)))
+  mkdirSync(join(home, '.agent-universe'), { mode: 0o755 }); mkdirSync(join(home, 'data'), { mode: 0o755 })
+  for (const e of [plain, env(home)]) { const r = spawnSync(process.execPath, [CLI, 'scan'], { env: e, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr) }
+  assert.deepEqual(['.agent-universe', '.agent-universe/events.db', 'data', 'data/events.db'].map(mode), [0o700, 0o600, 0o755, 0o600])
 })

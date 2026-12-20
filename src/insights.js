@@ -4,6 +4,10 @@ import { RIGHT } from './phrase.js'
 
 const top = map => [...map].sort((a, b) => b[1] - a[1])
 const sum = a => a.reduce((s, v) => s + v, 0)
+const only = words => new RegExp(`^(${words})$`)
+const SHELL = 'bash|shell|exec|exec_command|shell_command|local_shell|run_shell_command|run_terminal_cmd', EDIT = 'edit|write|apply_patch|multiedit|write_file|str_replace|replace', READ = 'read|read_file|view|grep|glob|ls|search|list_dir'
+// Only names that coding agents ship with are shown. Any other name comes from a connector or a script of the user and can tell about health, money or mail.
+const BUILT_IN = only(`${SHELL}|${EDIT}|${READ}|find|list_directory|read_many_files|eval|js|python|notebookedit|write_stdin|web_?search|web_?fetch|fetch|google_web_search|todo|todo_?write|todo_?read|update_plan|task|agent|subagent|spawn_agent|wait|wait_agent|send_?message|sleep|monitor|skill|toolsearch`)
 const WAR_AND_PEACE = 780e3 // tokens in an English translation, about 587 thousand words
 
 // Each detector returns null when the pattern is not there. `score` orders the findings: the stranger, the higher.
@@ -48,9 +52,9 @@ const detectors = {
   tools(_, db, span) {
     const rows = db.prepare('SELECT lower(name) name, count(*) n FROM tools WHERE ts BETWEEN ? AND ? GROUP BY 1 ORDER BY 2 DESC').all(...span), n = sum(rows.map(r => r.n))
     const kind = re => sum(rows.filter(r => re.test(r.name)).map(r => r.n))
-    const shell = kind(/^(bash|shell|exec|exec_command|shell_command|local_shell|run_shell_command|run_terminal_cmd)$/), edit = kind(/^(edit|write|apply_patch|multiedit|write_file|str_replace|replace)$/)
+    const shell = kind(only(SHELL)), edit = kind(only(EDIT))
     if (n < 500 || !shell || !edit) return null
-    return { score: 52, view: 'system', vars: { n, shell: shell / n, reads: kind(/^(read|read_file|view|grep|glob|ls|search|list_dir)$/) / edit }, series: rows.slice(0, 5).map(r => [r.name, r.n]) }
+    return { score: 52, view: 'system', vars: { n, shell: shell / n, reads: kind(only(READ)) / edit }, series: rows.filter(r => BUILT_IN.test(r.name)).slice(0, 5).map(r => [r.name, r.n]) }
   },
   right({ t, right, checked }) {
     if (t.right === 0 && checked > 5e3) return { id: 'rightZero', score: 61, view: 'system', vars: { checked, langs: Object.keys(RIGHT).length } }

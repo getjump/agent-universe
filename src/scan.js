@@ -36,9 +36,12 @@ export async function scan(db, { roots, home, env, only, phrases, onProgress = (
       w.on('error', fail)
       w.on('message', m => {
         const job = left.get(`${m.id}|${m.path}`)
-        write(m.id, m.events)
-        if (m.error) errors.push(`${m.path}: ${m.error}`)
-        else done.run(`${m.id}|${m.path}`, job.stamp)
+        let error = m.error
+        try {
+          write(m.id, m.events)
+          if (!error) done.run(`${m.id}|${m.path}`, job.stamp)
+        } catch (e) { error ||= e.message }
+        if (error) errors.push(`${m.path}: ${error}`)
         bytes += job.size
         onProgress({ files: ++count, of: jobs.length, share: total ? bytes / total : 1 })
         next()
@@ -46,7 +49,7 @@ export async function scan(db, { roots, home, env, only, phrases, onProgress = (
       next()
     })))
   }
-  claudeGaps(db, ctx)
+  try { claudeGaps(db, ctx) } catch (e) { errors.push(`stats-cache.json: ${e.message}`) }
   dropDoubles(db)
   return { files: jobs.length, errors }
 }

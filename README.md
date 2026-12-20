@@ -114,10 +114,10 @@ And two for running agents: [airbag](https://github.com/getjump/airbag), a sandb
 
 ## Privacy
 
-- Logs are opened read-only. Prompts, answers, code and credentials are not stored. The local database keeps token counts, model names, times, tool names, session ids and working folders.
-- Nothing is uploaded. The tool makes no network requests. The page loads three.js from jsDelivr and fonts from Google Fonts, without your data.
+- Logs are opened read-only. Prompts, answers, code and credentials are not stored. The local database keeps token counts, costs, model and provider names, times, tool names, session ids, working folders and the paths of the log files. On macOS and Linux other accounts on the computer cannot open it.
+- Nothing is uploaded. The tool makes no network requests. The page loads three.js from jsDelivr and fonts from Google Fonts, so they see your IP address, but not your data. three.js is checked against a saved hash, and the browser blocks requests from the page to any other address.
 - If you start a coding agent on it, the query results that the agent reads go to its model provider, as in any other task.
-- The page is a plain HTML file in `~/.agent-universe/site`. It contains your totals, so share it only if you want to.
+- The page is a plain HTML file in `~/.agent-universe/site`. It contains your totals for each day, the hours you work, your agents, models and providers, the cost at API prices, and the subscriptions and notes from your settings. It has no folder names, and it names only the tools that agents ship with, not your connectors. Share it only if you want to.
 
 ## How it counts
 

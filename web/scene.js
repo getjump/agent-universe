@@ -19,7 +19,7 @@ function lookOf(id) {
 }
 
 async function makeScene(stage, tagsBox, D, onPick) {
-  const T = await import('https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.min.js')
+  const T = await import('three')
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches
   const R = new T.WebGLRenderer({ antialias: true, alpha: true })
   R.setPixelRatio(Math.min(devicePixelRatio, 2))
