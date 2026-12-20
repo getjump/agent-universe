@@ -40,6 +40,7 @@ nav{margin-bottom:36px}
 /*@include lang*/
 /*@include i18n.js*/
 /*@include kit.js*/
+/*@include poster.js*/
 /*@include card.js*/
 // The words are yours to write in any language; `lang` sets numbers, dates and the save dialog.
 // Ready helpers: f.tok, f.num, f.usd, f.pct, f.n(5, 'session'), bars(rows, show), columns(values, title), heat(rows), row(...), openSaver(spec, name, lang).
@@ -53,7 +54,7 @@ $('big').textContent = big
 $('lead').textContent = lead
 $('hours').innerHTML = columns(hours, (v, i) => `${i}:00 - ${f.n(v, 'answer')}`)
 $('models').innerHTML = bars(models.map(m => [m.m, m.tokens]), f.tok)
-$('save').onclick = () => openSaver({ kicker: document.title, big, text: lead, rows: models.slice(0, 4).map(m => ({ name: m.m, value: f.tok(m.tokens), share: m.tokens / models[0].tokens })) }, 'agent-universe-page', lang)
+$('save').onclick = () => openSaver({ kicker: f.fill(LANGS[lang]?.ui.title || 'Agent Universe', { year: {{year}} }), big, sub: document.title, text: lead, page: document.querySelector('.in'), rows: models.slice(0, 4).map(m => ({ name: m.m, value: f.tok(m.tokens), share: m.tokens / models[0].tokens })) }, 'agent-universe-page', lang, 'page')
 document.documentElement.dir = LANGS[lang]?.dir || 'ltr'
 document.body.dataset.ready = '1'
 </script>

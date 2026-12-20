@@ -107,6 +107,7 @@
   },
   "save": {
     "title": "Save as an image",
+    "page": "Poster",
     "post": "Post 4:5",
     "story": "Story 9:16",
     "wide": "Wide 16:9",

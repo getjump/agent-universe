@@ -12,14 +12,31 @@ It reads the logs, builds a page and opens it in your browser. Node.js 22.15 or 
 
 ## Let your agent dig
 
-The best findings are the ones nobody programmed. Paste this into Claude Code, Codex, OpenCode, omp, Pi or any other agent that can run commands:
+The best findings are the ones nobody programmed. When the page is open, the command offers to hand the terminal to one of the coding agents you have installed:
+
+```text
+Let a coding agent look for funnier patterns and make pages of them? It uses your own account.
+  1  Claude Code
+  2  Codex
+  3  OpenCode
+  t  another one, print the text to paste
+Number, t, or Enter to skip:
+```
+
+The agent gets a [guide](skills/agent-universe/SKILL.md): how to query the collected data, what usually turns out funny, how to add a finding and how to make a page of its own with charts. You see everything it does, and it asks for permissions as usual. At the end it opens the result in your browser.
+
+To go straight there, pick the agent and give it your own question:
+
+```bash
+npx github:getjump/agent-universe ask --with codex "compare my weekends with my weekdays"
+```
+
+It can start Claude Code, Codex, OpenCode, omp, Pi, Antigravity CLI, Hermes, Command Code, Gemini CLI, Qwen Code, GitHub Copilot CLI, Cursor CLI, Factory Droid, Kilo CLI, Cline CLI, Augment Code, Junie, Mistral Vibe and Goose. For any other agent paste this:
 
 ```text
 Run `npx -y github:getjump/agent-universe guide` and follow it. Look for funny patterns
 in my coding agent logs, make pages for the best ones and open the result in my browser.
 ```
-
-The guide tells the agent how to query the collected data, what usually turns out funny, how to add a finding and how to make a page of its own with charts. At the end it opens the browser or gives you a link.
 
 To keep the guide as a skill: `npx skills add getjump/agent-universe`
 
@@ -28,16 +45,21 @@ To keep the guide as a skill: `npx skills add getjump/agent-universe`
 - A tour in 3D: your agents, the model of the year, the busiest day, the oddest findings.
 - A report below it: agents, models, subscriptions, a map of the year, hours and weekdays.
 - About 20 detectors that speak up only when they find something. Examples: the longest run without a pause, how many agents worked at once, hours between a model's release and your first try, how often you were "absolutely right".
-- A "Save image" button on the year and on every finding: 4:5, 9:16 or 16:9, with save, copy and share. Images show no project names and no payments.
+- Cards to share: the year and every finding as 4:5, 9:16 or 16:9, with save, copy and share.
+- Posters: the whole year, any section or any page your agent made as one tall picture. They look the same from a phone and from a wide screen.
 
 ![Cards that the page saves](docs/cards.webp)
+
+![Posters of three sections](docs/posters.webp)
+
+The card and the poster of the year show no project names and no payments.
 
 ## Your language
 
 The page ships in English and Russian. For any other language ask your agent:
 
-```text
-Run `npx -y github:getjump/agent-universe guide` and translate the page into Polish.
+```bash
+npx github:getjump/agent-universe ask "translate the page into Polish"
 ```
 
 It translates one JSON file, `lang check` finds what is missing or broken, and the page switches to the new language together with its numbers, dates, plural forms and writing direction. Good translations are welcome as pull requests to [`web/lang`](web/lang).
@@ -69,6 +91,7 @@ And two for running agents: [airbag](https://github.com/getjump/airbag), a sandb
 
 - Logs are opened read-only. Prompts, answers, code and credentials are not stored. The local database keeps token counts, model names, times, tool names, session ids and working folders.
 - Nothing is uploaded. The tool makes no network requests. The page loads three.js from jsDelivr and fonts from Google Fonts, without your data.
+- If you start a coding agent on it, the query results that the agent reads go to its model provider, as in any other task.
 - The page is a plain HTML file in `~/.agent-universe/site`. It contains your totals, so share it only if you want to.
 
 ## How it counts
@@ -97,7 +120,7 @@ And two for running agents: [airbag](https://github.com/getjump/airbag), a sandb
 }
 ```
 
-`plans` adds the subscriptions section: what you paid next to what the same tokens cost at API prices. `match` takes `channel`, `agent` or `provider`, and `agent-universe data` prints the ids.
+`plans` adds the subscriptions section: what you paid next to what the same tokens cost at API prices. `match` takes `channel`, `agent` or `provider`, and `agent-universe data` prints the ids. `"ask": false` stops the offer to start an agent.
 
 <details>
 <summary>Commands</summary>
@@ -114,10 +137,11 @@ agent-universe add-insight     put your own finding on the page
 agent-universe page new <name> create an extra page
 agent-universe lang            languages: new, check, use
 agent-universe serve           give the page a local link
+agent-universe ask [task]      start one of your coding agents on it
 agent-universe guide           instructions for a coding agent
 agent-universe agents          supported agents and what was found here
 
---year 2026  --lang en  --out <folder>  --no-open  --no-scan  --port 4747  --host 127.0.0.1
+--with claude  --year 2026  --lang en  --out <folder>  --no-open  --no-scan  --port 4747  --host 127.0.0.1
 ```
 
 </details>

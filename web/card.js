@@ -1,7 +1,8 @@
 const SIZES = { post: [1080, 1350], story: [1080, 1920], wide: [1600, 900] }
 const INK = { text: '#f6f0e3', soft: '#a9bfbd', coral: '#ff8466', sea: '#63c7b8', track: '#15373e' }
 
-// spec: { kicker, big, sub, text, rows: [{ name, value, share, color }], lines: [], shot: (w, h) => canvas | null }
+// spec: { kicker, big, sub, text, rows: [{ name, value, share, color }], lines: [], shot: (w, h) => canvas | null,
+//   page: an element or a list of them for the poster. Without `big` the poster is the only size. }
 async function drawCard(spec, size, rtl) {
   await document.fonts.ready
   const [W, H] = SIZES[size], wide = size === 'wide', c = document.createElement('canvas'), x = c.getContext('2d'), pad = wide ? 84 : 76
@@ -52,10 +53,7 @@ async function drawCard(spec, size, rtl) {
   // The scene takes the room the text leaves and fades out towards it.
   const art = wide ? [W * .34, 0, W * .66, H] : [0, 0, W, Math.min(H * .72, H - total - pad - 70)], shot = spec.shot?.(Math.round(art[2]), Math.round(art[3]))
   if (shot) {
-    const s = shot.getContext('2d'), fade = wide ? s.createLinearGradient(0, 0, shot.width * .42, 0) : s.createLinearGradient(0, shot.height, 0, shot.height * .7)
-    fade.addColorStop(0, 'transparent'); fade.addColorStop(1, '#000')
-    s.globalCompositeOperation = 'destination-in'
-    s.fillStyle = fade; s.fillRect(0, 0, shot.width, shot.height)
+    wide ? fadeOut(shot, 0, 0, shot.width * .42, 0) : fadeOut(shot, 0, shot.height, 0, shot.height * .7)
     x.drawImage(shot, ...art)
   }
   put(spec.kicker, pad, 104, font(500, 30, 'Unbounded'))
@@ -68,10 +66,11 @@ async function drawCard(spec, size, rtl) {
 // Inside a claude.ai artifact downloads go through its own API. Everywhere else a plain link works.
 const artifact = self.claude?.use ? self.claude.use('downloads').catch(() => null) : null
 
-async function openSaver(spec, name, lang) {
+async function openSaver(spec, name, lang, first) {
   const p = LANGS[lang] || LANGS.en, s = p.save, d = document.createElement('dialog')
+  const sizes = [...spec.page ? ['page'] : [], ...spec.big ? Object.keys(SIZES) : []]
   d.className = 'saver'
-  d.innerHTML = `<h2>${esc(s.title)}</h2><div class="chips" role="group">${['post', 'story', 'wide'].map(k => `<button type="button" data-size="${k}">${esc(s[k])}</button>`).join('')}</div>
+  d.innerHTML = `<h2>${esc(s.title)}</h2><div class="chips" role="group"${sizes.length < 2 ? ' hidden' : ''}>${sizes.map(k => `<button type="button" data-size="${k}">${esc(s[k])}</button>`).join('')}</div>
     <div class="preview"><img alt=""></div><p role="status"></p><div class="acts"><button type="button" class="main" data-do="save">${esc(s.save)}</button><button type="button" data-do="copy">${esc(s.copy)}</button><button type="button" data-do="share" hidden>${esc(s.share)}</button><button type="button" data-do="close">${esc(s.close)}</button></div>`
   document.body.append(d)
   const status = d.querySelector('p'), img = d.querySelector('img')
@@ -81,9 +80,10 @@ async function openSaver(spec, name, lang) {
   async function choose(k) {
     size = k
     d.querySelectorAll('[data-size]').forEach(b => b.setAttribute('aria-pressed', b.dataset.size === k))
-    canvas = await drawCard(spec, k, p.dir === 'rtl')
+    canvas = await (k === 'page' ? drawPoster(spec) : drawCard(spec, k, p.dir === 'rtl'))
+    d.querySelector('.preview').classList.toggle('long', k === 'page')
     img.src = canvas.toDataURL('image/png')
-    img.alt = [spec.big, spec.sub, spec.text].filter(Boolean).join('. ')
+    img.alt = [spec.big, spec.sub, spec.text || spec.alt].filter(Boolean).join('. ')
     status.textContent = ''
   }
   const act = {
@@ -110,5 +110,5 @@ async function openSaver(spec, name, lang) {
   d.querySelector('[data-do=copy]').hidden = !(navigator.clipboard?.write && self.ClipboardItem)
   try { d.querySelector('[data-do=share]').hidden = !navigator.canShare?.({ files: [new File(['x'], 'x.png', { type: 'image/png' })] }) } catch {}
   d.showModal()
-  await choose('post')
+  await choose(first || (spec.big ? 'post' : 'page'))
 }

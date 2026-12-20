@@ -62,11 +62,12 @@ agent-universe add-insight '{"id":"one-shot","big":"412","title":"One question a
 agent-universe page new night-shift "Night shift"
 ```
 
-This prints the path of a ready page with two sample charts and a "Save image" button. Edit that file:
+This prints the path of a ready page with two sample charts and a "Save image" button. The button makes a poster of the whole page and cards in three sizes, so the page should look good on its own when someone sends it to a friend. Edit that file:
 
 - A block `<script type="application/json" id="q-x" data-sql="SELECT ...">[]</script>` is filled with the rows of the query at every build. Read it in the page with `rows('q-x')`. Write `&lt;` for `<` inside the attribute.
 - Ready helpers: `f.tok`, `f.num`, `f.usd`, `f.pct`, `f.n(5, 'session')`, `bars(rows, show)`, `columns(values, title)`, `heat(rows)`, `openSaver(spec, name, lang)`.
 - Keep the `/*@include ...*/` lines. They bring the shared styles and helpers.
+- The poster repeats what is inside `.in`: text, boxes, borders, bars, linear gradients, images, canvas and inline SVG. It does not know pseudo-elements, filters, shadows and transforms, so do not build the page on them. `data-skip` on an element leaves it out.
 - One idea per page: a large number, one sentence, one or two charts.
 
 Then run `agent-universe open night-shift` and look at the result yourself if you can take screenshots.

@@ -12,6 +12,8 @@ If the user wants their own statistics, follow `skills/agent-universe/SKILL.md`.
 - `src/aggregate.js`, `src/insights.js`, `src/models.js`, `src/clock.js`: totals, findings, model names and prices, local time
 - `src/build.js`, `web/`: the page. `/*@include file*/` pulls in files from `web/`
 - `src/lang.js`, `web/lang/*.json`, `web/i18n.js`: languages, plural forms, number and date formats
+- `src/ask.js`: finds installed agents and starts one with a request. Never add a flag that skips an agent's permission questions
+- `web/poster.js`: paints a part of the page on a canvas. `web/card.js`: fixed-size cards and the save dialog
 - `src/demo.js`: invented data for screenshots and tests
 
 ## Rules

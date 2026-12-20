@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { fmt } from '../web/i18n.js'
+import { choose, installed, request, self, start } from './ask.js'
 import { build, collect, newPage, query, supported, teach, worded } from './build.js'
 import { makeCtx } from './ctx.js'
 import { fillDemo } from './demo.js'
@@ -12,7 +13,8 @@ import { HOME, openStore, paths, readJson, writeJson } from './store.js'
 
 const HELP = `agent-universe - a 3D year in review of your coding agents, made from local logs
 
-  agent-universe                 read the logs, build the page, open it in the browser
+  agent-universe                 read the logs, build the page, open it in the browser,
+                                 then offer to start a coding agent that looks for more
   agent-universe --demo          the same page with invented data
 
 Commands
@@ -30,12 +32,14 @@ Commands
   build                          build the site without opening it
   open [page]                    build, open in the browser and print the link
   serve                          give the site a http://127.0.0.1 link until Ctrl+C
+  ask [task]                     start one of your coding agents on it: look for funny patterns,
+                                 or your own task, for example: ask "translate the page into Polish"
   guide                          instructions for a coding agent that runs this tool for you
   agents                         supported agents and what was found here
 
 Options
   --year 2026    --lang en    --out <folder>    --no-open    --no-scan
-  --port 4747    --host 127.0.0.1    --demo    --help`
+  --with claude (the agent for ask)    --port 4747    --host 127.0.0.1    --demo    --help`
 
 const SCHEMA = `events   one row per model response
   key, agent, provider, model, ts (UTC seconds)
@@ -79,13 +83,13 @@ function nothing(years, year) {
 export async function main(argv) {
   let args
   try {
-    args = parseArgs({ args: argv, allowPositionals: true, options: { year: { type: 'string' }, lang: { type: 'string' }, out: { type: 'string' }, port: { type: 'string' }, host: { type: 'string' },
+    args = parseArgs({ args: argv, allowPositionals: true, options: { year: { type: 'string' }, lang: { type: 'string' }, out: { type: 'string' }, port: { type: 'string' }, host: { type: 'string' }, with: { type: 'string' },
       demo: { type: 'boolean' }, json: { type: 'boolean' }, 'no-open': { type: 'boolean' }, 'no-scan': { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } })
   } catch (e) { say(e.message); say(HELP); process.exitCode = 2; return }
-  const { values: o, positionals: [cmd = 'open', ...rest] } = args
+  const { values: o, positionals } = args, [cmd = 'open', ...rest] = positionals
   if (o.help || cmd === 'help') return console.log(HELP)
   if (cmd === 'schema') return console.log(SCHEMA)
-  if (cmd === 'guide') return console.log(readFileSync(new URL('../skills/agent-universe/SKILL.md', import.meta.url), 'utf8').replace(/^---[\s\S]*?---\s*/, ''))
+  if (cmd === 'guide') return console.log(readFileSync(new URL('../skills/agent-universe/SKILL.md', import.meta.url), 'utf8').replace(/^---[\s\S]*?---\s*/, '').replace(/`agent-universe` below means.*/, () => `\`agent-universe\` below means \`${self}\`. Always write it out in full.`))
   const year = o.year && +o.year
   if (o.year && !(year > 2000 && year < 2100)) { say('--year must look like 2026'); process.exitCode = 2; return }
 
@@ -126,9 +130,41 @@ export async function main(argv) {
     if (o.demo) config = { ...fillDemo(db, year || 2026), lang: config.lang }
     const options = { year: year || config.year, lang, config, ...(o.demo ? { pages: '', own: '' } : {}) }
     const f = fmt(langs.en)
+    const used = () => new Map(db.prepare('SELECT agent, sum(inp+cr+cw+"out") t FROM events GROUP BY 1').all().map(r => [r.agent, r.t]))
+    const mine = () => ({ findings: readJson(paths.insights, []).length, pages: existsSync(paths.pages) ? readdirSync(paths.pages).filter(p => p.endsWith('.html')).length : 0 })
+
+    // Hands the terminal to a coding agent, then builds the page again with what it made.
+    async function ask(task, title) {
+      const list = installed(used()), tty = process.stdin.isTTY && process.stderr.isTTY
+      let helper = null
+      if (o.with) {
+        const name = o.with.toLowerCase()
+        helper = list.find(h => [h.id, h.bin, h.name.toLowerCase()].includes(name))
+        if (!helper) throw new Error(`"${o.with}" was not found here. Installed: ${list.map(h => h.bin).join(', ') || 'none of the agents this tool can start'}`)
+      } else if (tty) helper = await choose(list, title)
+      else throw new Error(`choose an agent with --with: ${list.map(h => h.bin).join(', ') || 'none of the agents this tool can start was found'}`)
+      if (!helper) return
+      const text = request(task, lang && lang !== 'en' && new Intl.DisplayNames(['en'], { type: 'language' }).of(lang))
+      if (helper === 'text') return console.log(`\n${text}`)
+      const before = mine()
+      db.close()
+      say(`Starting ${helper.name} in ${HOME}. It works with your own account and may first ask whether you trust this folder. Leave it when it is done.`)
+      mkdirSync(HOME, { recursive: true })
+      await start(helper, text, HOME)
+      const after = mine(), again = openStore(paths.db), r = build(again, { ...options, config: readJson(paths.config, {}), lang: codeOf(o.lang || readJson(paths.config, {}).lang), out: paths.site })
+      again.close()
+      r.errors?.forEach(e => say(`Query failed in ${e}`))
+      say(`${after.findings} findings of your own (${after.findings - before.findings} new), ${after.pages} extra pages (${after.pages - before.pages} new).`)
+      if (r.file) console.log(link(r.file))
+    }
+    if (cmd === 'ask') {
+      if (o.demo) throw new Error('the demo has invented data, so there is nothing to look for')
+      if (!o['no-scan']) await runScan(db, config)
+      return await ask(rest.join(' '), rest.length ? 'Which agent should do it?' : 'Which agent should look for funny patterns and make pages?')
+    }
 
     if (cmd === 'agents') {
-      const ctx = makeCtx({ roots: config.roots }), have = new Map(db.prepare('SELECT agent, sum(inp+cr+cw+"out") t FROM events GROUP BY 1').all().map(r => [r.agent, r.t]))
+      const ctx = makeCtx({ roots: config.roots }), have = used()
       for (const a of supported()) {
         let files = 0
         try { files = a.find(ctx).length } catch {}
@@ -175,6 +211,9 @@ export async function main(argv) {
     }
     console.log(link(page))
     if (cmd === 'open' && !o['no-open'] && !await openInBrowser(link(page))) say('No browser here. Copy the link, or run: agent-universe serve')
+    // Only a person who started the bare command is asked. Agents run commands by name.
+    if (!positionals.length && !o.demo && !o['no-open'] && config.ask !== false && process.stdin.isTTY && process.stderr.isTTY && !process.env.CI && !process.env.CLAUDECODE)
+      await ask('', 'Let a coding agent look for funnier patterns and make pages of them? It uses your own account.')
   } catch (e) {
     say(e.message)
     process.exitCode = 1

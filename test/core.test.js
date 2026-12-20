@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { after, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -10,6 +10,7 @@ import { zstdCompressSync } from 'node:zlib'
 import { fmt } from '../web/i18n.js'
 import { checkPack, newPack, packs } from '../src/lang.js'
 import { aggregate } from '../src/aggregate.js'
+import { installed } from '../src/ask.js'
 import { collect, query, teach, worded } from '../src/build.js'
 import { makeClock } from '../src/clock.js'
 import { fillDemo } from '../src/demo.js'
@@ -211,6 +212,31 @@ test('cli: scan, finding, page with a query, build', () => {
   assert.equal(run('lang', 'use', 'sv').status, 0)
   assert.equal(run('build', '--no-scan').status, 0)
   assert.match(readFileSync(join(home, 'data/site/index.html'), 'utf8'), /<title>Agenternas universum 2026<\/title>/)
+})
+
+test('ask: finds installed agents, starts the chosen one with the request, reports what it made', () => {
+  const home = tmp(), bin = join(home, 'bin with space'), script = `const fs = require('node:fs'), path = require('node:path')
+fs.writeFileSync(path.join(process.env.AGENT_UNIVERSE_HOME, 'seen.json'), JSON.stringify(process.argv.slice(2)))
+fs.mkdirSync('pages', { recursive: true }); fs.writeFileSync('pages/made.html', '<title>Made</title>')`
+  const fake = name => process.platform === 'win32' ? (put(bin, name + '.js', script), put(bin, name + '.cmd', `@node "%~dp0${name}.js" %*\r\n`)) : chmodSync(put(bin, name, '#!/usr/bin/env node\n' + script), 0o755)
+  fake('codex'); fake('opencode'); fake('goose')
+  const only = { PATH: bin }
+  assert.deepEqual(installed(new Map([['opencode', 5]]), only).map(h => h.bin), ['opencode', 'codex'])
+  assert.deepEqual(installed(new Map([['goose', 5]]), only).map(h => h.bin), ['goose', 'codex', 'opencode'])
+  put(home, '.claude/projects/p/s1.jsonl', lines(claude('m1', { type: 'text', text: 'ok' }, 40)))
+  put(home, 'data/config.json', '{"lang":"ru"}')
+  const run = (...a) => spawnSync(process.execPath, [CLI, ...a], { env: { ...env(home), PATH: bin + delimiter + process.env.PATH }, encoding: 'utf8' })
+  const r = run('ask', '--with', 'OpenCode', 'find', 'the "longest" night & 100% of it')
+  assert.equal(r.status, 0, r.stderr)
+  const seen = JSON.parse(readFileSync(join(home, 'data/seen.json'), 'utf8'))
+  assert.equal(seen.length, 2)
+  assert.equal(seen[0], '--prompt')
+  assert.match(seen[1], /^find the .longest. night & 100( percent|%) of it\. Use the agent-universe tool.*agent-universe\.js.? guide\. Talk to me in Russian$/)
+  assert.match(r.stderr, /1 extra pages \(1 new\)/)
+  assert.match(readFileSync(join(home, 'data/site/index.html'), 'utf8'), /pages\/made\.html/)
+  const no = run('ask')
+  assert.equal(no.status, 1)
+  assert.match(no.stderr, /choose an agent with --with: .*codex/)
 })
 
 test('serve: gives the site and nothing outside it', async () => {

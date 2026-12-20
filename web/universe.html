@@ -45,6 +45,8 @@ section.band.alt{background:var(--deep)}
 .tip p{color:var(--soft)}
 .tip a{font-weight:600}
 #pick{margin-top:16px;min-height:3em;color:var(--soft)}#pick b{color:var(--ink)}
+.head{display:flex;justify-content:space-between;align-items:start;gap:16px}
+.poster #findRows{grid-template-columns:1fr 1fr;gap:32px 36px}.poster .find strong{font-size:30px}
 .gap{margin-top:52px;margin-bottom:18px}
 ul{margin:0;padding-inline-start:1.1em;display:grid;gap:12px;max-width:74ch}
 li::marker{color:var(--coral)}
@@ -58,13 +60,13 @@ li::marker{color:var(--coral)}
   <div id="panel"><div aria-live="polite"><p class="big" id="bigLine" hidden></p><h1 id="title"></h1><p id="text"></p><div id="extra"></div></div><div id="acts"></div></div>
 </div>
 <main>
-<section class="band" id="agents"><div class="in"><h2 data-t="agents"></h2><p class="lead" id="agentsLead"></p><div class="list two" id="agentRows"></div></div></section>
-<section class="band" id="finds"><div class="in"><h2 data-t="finds"></h2><p class="lead" data-t="findsLead"></p><div id="findRows"></div></div></section>
-<section class="band" id="models"><div class="in"><h2 data-t="models"></h2><p class="lead" id="modelsLead"></p><div class="list two" id="modelRows"></div></div></section>
-<section class="band" id="plans"><div class="in"><h2 data-t="plans"></h2><p class="lead" data-t="plansLead"></p><div class="list two" id="planRows"></div></div></section>
-<section class="band" id="channels"><div class="in"><h2 data-t="channels"></h2><p class="lead" data-t="channelsLead"></p><div class="list two" id="channelRows"></div></div></section>
-<section class="band" id="savings"><div class="in"><h2 data-t="savings"></h2><p class="lead" data-t="savingsLead"></p><div class="list two" id="savingRows"></div></div></section>
-<section class="band" id="days"><div class="in"><h2 data-t="days"></h2><p class="lead" id="daysLead"></p><div class="heat" id="year" style="--n:31"></div><p id="pick"></p><h3 class="gap" data-t="hours"></h3><div id="hours"></div><div class="scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div><h3 class="gap" data-t="week"></h3><div id="week"></div></div></section>
+<section class="band" id="agents"><div class="in"><div class="head"><h2 data-t="agents"></h2><button type="button" class="small" data-shot="system" data-t="image"></button></div><p class="lead" id="agentsLead"></p><div class="list two" id="agentRows"></div></div></section>
+<section class="band" id="finds"><div class="in"><div class="head"><h2 data-t="finds"></h2><button type="button" class="small" data-shot="star" data-t="image"></button></div><p class="lead" data-t="findsLead" data-skip></p><div id="findRows"></div></div></section>
+<section class="band" id="models"><div class="in"><div class="head"><h2 data-t="models"></h2><button type="button" class="small" data-shot="far" data-t="image"></button></div><p class="lead" id="modelsLead"></p><div class="list two" id="modelRows"></div></div></section>
+<section class="band" id="plans"><div class="in"><div class="head"><h2 data-t="plans"></h2><button type="button" class="small" data-shot="side" data-t="image"></button></div><p class="lead" data-t="plansLead"></p><div class="list two" id="planRows"></div></div></section>
+<section class="band" id="channels"><div class="in"><div class="head"><h2 data-t="channels"></h2><button type="button" class="small" data-shot="far" data-t="image"></button></div><p class="lead" data-t="channelsLead"></p><div class="list two" id="channelRows"></div></div></section>
+<section class="band" id="savings"><div class="in"><div class="head"><h2 data-t="savings"></h2><button type="button" class="small" data-shot="far" data-t="image"></button></div><p class="lead" data-t="savingsLead"></p><div class="list two" id="savingRows"></div></div></section>
+<section class="band" id="days"><div class="in"><div class="head"><h2 data-t="days"></h2><button type="button" class="small" data-shot="ring" data-t="image"></button></div><p class="lead" id="daysLead"></p><div class="heat" id="year" style="--n:31"></div><p id="pick" data-skip></p><h3 class="gap" data-t="hours"></h3><div id="hours"></div><div class="scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div><h3 class="gap" data-t="week"></h3><div id="week"></div></div></section>
 <section class="band" id="pages"><div class="in"><h2 data-t="pages"></h2><p class="lead" data-t="pagesLead"></p><div id="pageRows"></div></div></section>
 <section class="band" id="method"><div class="in"><h2 data-t="method"></h2><p class="lead" data-t="methodLead"></p><ul id="notes"></ul></div></section>
 </main>
@@ -73,6 +75,7 @@ li::marker{color:var(--coral)}
 /*@include lang*/
 /*@include i18n.js*/
 /*@include kit.js*/
+/*@include poster.js*/
 /*@include card.js*/
 /*@include scene.js*/
 const D = JSON.parse($('data').textContent), A = D.agents, M = D.models, I = D.insights, withTok = A.filter(a => a.tok > 0)
@@ -92,7 +95,11 @@ const shotOf = view => scene && ((w, h) => scene.shot(view, w, h))
 const spec = x => { const s = finding(x, lang), named = Array.isArray(x.series?.[0]) ? x.series.slice(0, 4) : []
   return { kicker: t('title', D), big: s.big, sub: s.title, text: s.text, shot: shotOf(x.view), rows: named.map(([name, v]) => ({ name, value: f.num(v), share: v / Math.max(...named.map(r => r[1])) })) } }
 const yearSpec = () => ({ kicker: t('title', D), big: f.tok(D.total), sub: t('cardSub', { models: D.nmodels, days: D.activeDays }), shot: shotOf('far'),
-  rows: withTok.slice(0, 3).map(a => ({ name: a.name, value: f.tok(a.tok), share: a.tok / withTok[0].tok, color: lookOf(a.id).bar })), lines: [t('cardModel', { name: M[0].n }), t('cardDay', D.big)] })
+  rows: withTok.slice(0, 3).map(a => ({ name: a.name, value: f.tok(a.tok), share: a.tok / withTok[0].tok, color: lookOf(a.id).bar })), lines: [t('cardModel', { name: M[0].n }), t('cardDay', D.big)],
+  // The poster of the year leaves out subscriptions and everything else about money paid.
+  head: 1, page: ['agents', 'finds', 'models', 'days'].filter(id => !$(id).hidden).map(id => $(id).firstElementChild),
+  trim: part => { for (const [list, n] of [['#findRows', 6], ['#modelRows', 8], ['#agentRows', 8]]) [...part.querySelector(list)?.children || []].slice(n).forEach(e => e.remove()) } })
+const sectionSpec = (id, view) => ({ kicker: t('title', D), alt: $(id).querySelector('h2').textContent, page: $(id).firstElementChild, shot: shotOf(view) })
 const series = x => !x.series || Array.isArray(x.series[0]) ? '' : columns(x.series, (v, i) => x.series.length === 12 ? `${f.monthShort(i)}: ${f.tok(v)}` : f.num(v))
 const tip = (title, text, rows, repo) => `<div class="sub tip"><h3>${esc(title)}</h3><p>${esc(text)}</p>${rows}<p><a href="https://github.com/getjump/${repo}" target="_blank" rel="noopener">${repo}</a> ${esc(t(repo))}</p></div>`
 
@@ -189,6 +196,7 @@ function setLang(code) {
 $('lang').innerHTML = Object.entries(LANGS).map(([code, p]) => `<option value="${esc(code)}">${esc(p.name)}</option>`).join('')
 $('lang').onchange = e => { setLang(e.target.value); remember(lang) }
 $('dots').onclick = e => { const g = e.target.dataset.g; if (g) go(steps.findIndex(s => s.g === g)) }
+document.querySelector('main').addEventListener('click', e => { const b = e.target.closest('[data-shot]'); if (b) { const id = b.closest('section').id; openSaver(sectionSpec(id, b.dataset.shot), `agent-universe-${id}`, lang) } })
 $('findRows').onclick = e => { const x = I[e.target.closest('button')?.dataset.i]; if (x) openSaver(spec(x), `agent-universe-${x.id}`, lang) }
 addEventListener('keydown', e => {
   if (scrollY > innerHeight * .6 || document.querySelector('dialog[open]') || e.target.matches?.('select,input,textarea')) return

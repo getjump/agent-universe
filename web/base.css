@@ -17,7 +17,7 @@ button:hover,.go:hover{filter:brightness(1.12)}
 .in{max-width:1120px;margin:auto}
 .lead{color:var(--soft);margin:12px 0 28px;max-width:64ch}
 .n{white-space:nowrap}
-.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:baseline}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:baseline;align-content:start}
 .row b{font-weight:600;overflow-wrap:anywhere}.row i{font-style:normal;white-space:nowrap;font-variant-numeric:tabular-nums}
 .bar{grid-column:1/-1;height:10px;border-radius:5px;background:var(--track);overflow:hidden}
 .bar u{display:block;height:100%;border-radius:5px;background:var(--c,var(--sea));min-width:2px}
@@ -40,5 +40,21 @@ button:hover,.go:hover{filter:brightness(1.12)}
 .saver .chips button[aria-pressed=true]{border-color:var(--coral);color:var(--coral)}
 .saver .preview{display:grid;place-items:center;height:min(52dvh,480px)}
 .saver img{max-width:100%;max-height:min(52dvh,480px);border-radius:8px;display:block}
+.saver .preview.long{display:block;overflow:auto;border-radius:8px}
+.saver .preview.long img{max-height:none;width:100%}
 .saver p{color:var(--soft);font-size:14px;min-height:1.55em}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.poster{padding:40px 46px 34px;background:none;--c:var(--sea)}
+.poster .kicker{font:500 17px/1.2 Unbounded,"Golos Text",sans-serif}
+.poster .foot{color:#6f8f90;font-size:14px;margin-top:44px}
+.poster .big{font-size:84px;line-height:1.05;color:var(--coral);margin:0}
+.poster h1.big{color:var(--ink)}
+.poster .sub:not(div){font-size:22px;font-weight:600;margin:8px 0 12px}
+.poster h1:not(.big){font-size:36px}
+.poster h2{font-size:28px}
+.poster .in{max-width:none}
+.poster .in+.in,.poster .sub+.in{margin-top:56px}
+.poster .head+:not(.lead){margin-top:24px}
+.poster .lead{margin:10px 0 24px}
+.poster .two{grid-template-columns:1fr 1fr;gap:22px 36px!important}
+.poster .heat div{gap:3px}
