@@ -32,7 +32,7 @@ export function newPack(code, dir = paths.lang) {
   if (!locale) throw new Error(`"${code}" is not a language code. Examples: de, pt-BR, zh-Hans`)
   const file = join(dir, locale + '.json')
   if (existsSync(file) || codes(own).includes(locale)) throw new Error(`${locale} already exists${existsSync(file) ? ': ' + file : ''}`)
-  const forms = new Intl.PluralRules(locale).resolvedOptions().pluralCategories
+  const forms = formsOf(locale)
   const name = new Intl.DisplayNames([locale], { type: 'language' }).of(locale)
   mkdirSync(dir, { recursive: true })
   writeJson(file, { ...english, name, locale, dir: /^(ar|he|fa|ur|ps|yi|dv|ckb|sd|ug)\b/.test(locale) ? 'rtl' : 'ltr',
@@ -44,11 +44,14 @@ const leaves = (o, at = '') => Object.entries(o).flatMap(([k, v]) => v && typeof
 const names = s => [...String(s).matchAll(/\{(\w+)/g)].map(m => m[1]).sort().join(' ')
 const shows = new Set([...Object.keys(fmt(english)).filter(k => !['lang', 'n', 'fill'].includes(k)), ...Object.keys(english.nouns)])
 
+const ORDER = ['zero', 'one', 'two', 'few', 'many', 'other']
+const formsOf = code => { const has = new Intl.PluralRules(code).resolvedOptions().pluralCategories; return ORDER.filter(c => has.includes(c)) }
+
 // Which numbers use which plural form: { one: [1, 21], few: [2, 3], ... }
 export function pluralForms(code) {
   const rules = new Intl.PluralRules(code), out = {}
   for (const n of [...Array(201).keys(), 1.5]) (out[rules.select(n)] ||= []).push(n)
-  return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.slice(0, 5)]))
+  return Object.fromEntries(formsOf(code).map(k => [k, (out[k] || []).slice(0, 5)]))
 }
 
 export function checkPack(asked, dir = paths.lang) {
@@ -64,7 +67,7 @@ export function checkPack(asked, dir = paths.lang) {
   }
   const known = new Set(text.map(([k]) => k))
   for (const k of mine.keys()) if (!known.has(k) && !/^(name|locale|dir|nouns\.)/.test(k)) errors.push(`${k}: unknown key`)
-  for (const [noun] of Object.entries(english.nouns)) for (const form of new Intl.PluralRules(pack.locale || code).resolvedOptions().pluralCategories)
+  for (const [noun] of Object.entries(english.nouns)) for (const form of formsOf(pack.locale || code))
     if (!pack.nouns?.[noun]?.[form]) errors.push(`nouns.${noun}.${form}: missing plural form`)
   if (pack.locale !== 'en') for (const [noun, forms] of Object.entries(english.nouns)) if (pack.nouns?.[noun]?.other === forms.other) same.push('nouns.' + noun)
   return { errors, same, total: text.length }

@@ -1,5 +1,4 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { fmt } from '../web/i18n.js'
@@ -156,7 +155,7 @@ export async function main(argv) {
       return
     }
 
-    const out = o.out ? resolve(o.out) : o.demo ? join(tmpdir(), 'agent-universe-demo') : paths.site
+    const out = o.out ? resolve(o.out) : o.demo ? join(HOME, 'demo') : paths.site
     const r = build(db, { ...options, out })
     if (!r.data) return nothing(r.years, year)
     r.errors.forEach(e => say(`Query failed in ${e}`))

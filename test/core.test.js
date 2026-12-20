@@ -221,8 +221,10 @@ test('serve: gives the site and nothing outside it', async () => {
   try {
     assert.equal(await (await fetch(url)).text(), 'hello')
     const { request } = await import('node:http')
-    const status = await new Promise(ok => request(url, { path: '/..%2fsecret.txt' }, r => { r.resume(); ok(r.statusCode) }).end())
-    assert.equal(status, 403)
+    const status = options => new Promise(ok => request(url, options, r => { r.resume(); ok(r.statusCode) }).end())
+    assert.equal(await status({ path: '/..%2fsecret.txt' }), 403)
+    const at = host => status({ headers: { host } })
+    assert.deepEqual([await at('evil.example:80'), await at('localhost:4747'), await at('192.168.1.5:4747'), await at('[::1]:4747')], [403, 200, 200, 200])
   } finally { server.close() }
 })
 

@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process'
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { isIP } from 'node:net'
+import { hostname } from 'node:os'
 import { extname, join, normalize, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -21,9 +23,19 @@ export async function openInBrowser(target) {
 }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' }
+// A site on the internet can point its own name at 127.0.0.1 and read the page through the visitor's browser.
+// So only addresses and names of this computer are answered.
+function ownHost(header, host) {
+  let name
+  try { name = new URL('http://' + header).hostname.replace(/^\[|\]$/g, '') } catch { return false }
+  const mine = hostname().toLowerCase().replace(/\.local$/, '')
+  return isIP(name) > 0 || ['localhost', mine, mine + '.local', host.toLowerCase()].includes(name)
+}
+
 export function serve(dir, { port = 4747, host = '127.0.0.1' } = {}) {
   const root = normalize(dir)
   const server = createServer((req, res) => {
+    if (!ownHost(req.headers.host, host)) { res.writeHead(403).end(); return }
     let path
     try { path = normalize(join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname))) } catch { res.writeHead(400).end(); return }
     if (path !== root && !path.startsWith(root.endsWith(sep) ? root : root + sep)) { res.writeHead(403).end(); return }
