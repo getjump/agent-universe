@@ -93,7 +93,7 @@ To change only a few texts of a language that exists, put a file with just those
 
 ## If the user wants to spend less
 
-The page has a section "Where it could be cheaper". It prices the subagent tokens on other models the user already works with. Two tools by the same author go further:
+The page has a section "Where it could be cheaper". It prices the tokens of omp and OpenCode on cheaper models that are not worse (`savings.models` in the data: `usd` as it was, `then` with models that existed on that day, `now` with models of today), and the OpenRouter tokens at the cheapest provider (`savings.providers`). These are estimates: the number of tokens is kept. On a subscription the gain is limits, not money. Two tools by the same author do it for real:
 
 - [modelfit](https://github.com/getjump/modelfit) picks a model for each agent role by benchmarks, price and speed. `modelfit suggest --harness omp` compares the current settings with the best candidates and changes nothing.
 - [cheaproute](https://github.com/getjump/cheaproute) sends OpenRouter requests to the cheapest provider for the user's share of cache reads. `cheaproute rank <model>` only prints the ranking.

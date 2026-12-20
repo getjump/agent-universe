@@ -41,11 +41,12 @@ section.band.alt{background:var(--deep)}
 .find button{margin-top:4px}
 .sub{display:grid;gap:6px;align-content:start}
 .sub header{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
-.sub strong{font:700 26px/1 Unbounded,sans-serif;color:var(--coral);white-space:nowrap}
+.sub strong{font:700 26px/1 Unbounded,sans-serif;color:var(--coral);white-space:nowrap;flex:none}
 .sub small{color:var(--soft);font-size:14px}
 .tip{gap:10px}
 .tip p{color:var(--soft)}
 .tip a{font-weight:600}
+.tip h4{margin:10px 0 0}
 #pick{margin-top:16px;min-height:3em;color:var(--soft)}#pick b{color:var(--ink)}
 .head{display:flex;justify-content:space-between;align-items:start;gap:16px}
 .poster #findRows{grid-template-columns:1fr 1fr;gap:32px 36px}.poster .find strong{font-size:30px}
@@ -107,7 +108,7 @@ const yearSpec = () => ({ kicker: t('title', D), big: f.tok(D.total), sub: t('ca
 const stepSpec = s => ({ kicker: t('title', D), big: s.big || s.title, sub: s.big && s.title, text: s.text, rows: s.rows, shot: shotOf(s.view), ...s.card?.() })
 const sectionSpec = (id, view) => ({ kicker: t('title', D), alt: $(id).querySelector('h2').textContent, page: $(id).firstElementChild, shot: shotOf(view) })
 const series = x => !x.series || Array.isArray(x.series[0]) ? '' : columns(x.series, (v, i) => x.series.length === 12 ? `${f.monthShort(i)}: ${f.tok(v)}` : f.num(v))
-const tip = (title, text, rows, repo) => `<div class="sub tip"><h3>${esc(title)}</h3><p>${esc(text)}</p>${rows}<p><a href="https://github.com/getjump/${repo}" target="_blank" rel="noopener">${repo}</a> ${esc(t(repo))}</p></div>`
+const tip = (title, saved, repo, rows, text) => `<div class="sub tip"><header><h3>${esc(title)}</h3>${saved >= 1 ? `<strong>-${f.usd(saved)}</strong>` : ''}</header><p><a href="https://github.com/getjump/${repo}" target="_blank" rel="noopener">${repo}</a> ${esc(t(repo))}</p>${rows}<p>${esc(text)}</p></div>`
 
 function makeSteps() {
   const best = D.plans.toSorted((a, b) => ratio(b) - ratio(a)), main = Object.entries(D.big.by).sort((a, b) => b[1] - a[1])[0]
@@ -166,11 +167,16 @@ function report() {
   const ch = D.channels.filter(c => !c.plan), name = c => P.channels[c.id] || c.name || c.id
   hide('channels', !ch.length)
   set('channelRows', ch.map(c => row(name(c), c.usd ? f.usd(c.usd) : t('noPrice'), c.usd / (ch[0].usd || 1), 'var(--sea)', esc(t('tokens', c)))).join(''))
-  const { subagents: sub, router } = D.savings
-  hide('savings', !sub && !router)
+  const { models: fits, providers: route } = D.savings
+  const swaps = s => s.rows.length ? `<h4>${esc(t('swaps'))}</h4>` + s.rows.map(r => row(r.n, t('instead', r), (r.usd - r.now) / (s.rows[0].usd - s.rows[0].now), 'var(--sea)', esc(r.to))).join('') : ''
+  hide('savings', !fits && !route)
   set('savingRows', [
-    sub && tip(t('roles'), t('rolesText'), row(t('asIs'), f.usd(sub.usd), 1, 'var(--coral)') + sub.others.map(o => row(o.n, f.usd(o.usd), o.usd / sub.usd)).join(''), 'modelfit'),
-    router && tip(t('router'), t('routerText', { tok: router.tok, cached: router.cached / router.tok }), '', 'cheaproute'),
+    fits && tip(t('roles'), fits.usd - (fits.usd - fits.then < 1 ? fits.now : fits.then), 'modelfit',
+      row(t('asIs'), f.usd(fits.usd), 1, 'var(--coral)') + row(t('then'), f.usd(fits.then), fits.then / fits.usd) + row(t('today'), f.usd(fits.now), fits.now / fits.usd) + swaps(fits),
+      [t(fits.subs ? 'rolesSubs' : 'rolesAll', { by: fits.by.join(', ') }), t('rolesText', fits), fits.money < (fits.usd - fits.now) * .95 && t('money', { saved: fits.usd - fits.now, money: fits.money })].filter(Boolean).join(' ')),
+    route && tip(t('router'), route.usd - route.now, 'cheaproute',
+      route.rows.length ? row(t('asIs'), f.usd(route.usd), 1, 'var(--coral)') + row(t('cheapest'), f.usd(route.now), route.now / route.usd) + swaps(route) : '',
+      `${t('routerText', { tok: route.tok, cached: route.cached / route.tok })} ${t(route.rows.length ? 'routerSame' : 'routerBest', route)}`),
   ].filter(Boolean).join(''))
   $('daysLead').textContent = t('daysLead', { days: D.activeDays, streak: D.streak.n, end: D.streak.end })
   const color = heatScale(Object.keys(D.days).map(dayTotal))

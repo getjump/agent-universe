@@ -14,9 +14,10 @@ import { installed } from '../src/ask.js'
 import { collect, query, teach, worded } from '../src/build.js'
 import { makeClock } from '../src/clock.js'
 import { fillDemo } from '../src/demo.js'
-import { norm, pretty } from '../src/models.js'
+import { apiCost, norm, pretty, priced, released } from '../src/models.js'
 import { scan } from '../src/scan.js'
 import { serve } from '../src/show.js'
+import { collect as group, otherModels, otherProviders } from '../src/savings.js'
 import { openStore, writer } from '../src/store.js'
 
 const dirs = []
@@ -144,6 +145,7 @@ test('demo: totals, findings and subscriptions', () => {
   assert.ok(data.insights.length >= 10)
   for (const pack of Object.values(packs(''))) for (const i of worded(data.insights, pack)) for (const k of ['big', 'title', 'text']) assert.ok(i[k] && !/undefined|NaN|null|[{}]/.test(i[k]), `${pack.code} ${i.id}.${k}: ${i[k]}`)
   assert.equal(data.plans.length, 2)
+  for (const s of [data.savings.models, data.savings.providers]) assert.ok(s.rows.length && s.now < s.then + .01 && s.then <= s.usd, JSON.stringify(s))
   assert.ok(data.plans.every(p => p.value > 0 && p.paid > 0))
   assert.ok(!JSON.stringify(data).includes('demo-3'), 'folder names stay out of the page')
 })
@@ -154,6 +156,24 @@ test('aggregate: one response is enough, no logs give null', () => {
   writer(db)('pi', [{ key: 'a', ts: Date.UTC(2026, 5, 5, 12) / 1000, model: 'kimi-k3', inp: 10, out: 5, session: 's' }])
   const { data } = collect(db, {})
   assert.deepEqual([data.year, data.total, data.activeDays, data.agents[0].name], [2026, 15, 1, 'Pi'])
+})
+
+test('savings: cheaper models by day, cheaper providers, nothing invented for unknown models', () => {
+  const table = JSON.parse(readFileSync(new URL('../src/savings.json', import.meta.url)))
+  for (const [m, list] of Object.entries(table.instead)) assert.ok(priced(m) && list.every(x => priced(x) && released(x) && x !== m), m)
+  for (const [m, list] of Object.entries(table.endpoints)) assert.ok(list.length && list.every(([name, ...p]) => name && p.every(x => x >= 0)), m)
+
+  const use = { inp: 1e6, cr: 5e7, cw: 0, out: 2e5, provider: 'openrouter' }, [m, list] = Object.entries(table.instead).find(([m, l]) => l.every(x => apiCost(x, use) < apiCost(m, use)))
+  const usd = apiCost(m, use), low = Math.min(...list.map(x => apiCost(x, use))), run = (day, model = m, e = use) => { const g = new Map(); group(g, model, day, e, usd); return g }
+  assert.deepEqual([otherModels(run('2020-01-01')).then, otherModels(run('2020-01-01')).now], [usd, low])
+  assert.equal(otherModels(run('2099-01-01')).then, low)
+  assert.deepEqual([otherModels(run('2099-01-01')).money, otherModels(run('2099-01-01', m, { ...use, provider: 'anthropic' })).money], [usd - low, 0])
+  assert.deepEqual([otherModels(run('2099-01-01', 'no-such-model')).now, otherProviders(run('', 'no-such-model')).now], [usd, usd])
+
+  const [k, offers] = Object.entries(table.endpoints)[0], best = Math.min(...offers.map(([, a, b, c]) => (use.inp * a + use.cr * b + use.out * c) / 1e6)), paid = new Map()
+  group(paid, k, '', use, best + 10)
+  const got = otherProviders(paid)
+  assert.ok(Math.abs(got.usd - got.now - 10) < 1e-6 && got.rows.length === 1)
 })
 
 test('query: only SELECT is accepted, helper functions work', () => {
