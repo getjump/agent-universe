@@ -188,7 +188,9 @@ test('store: an older database gets the new column', () => {
   const db = openStore(file)
   writer(db)('omp', [{ key: 'a', ts: 1, out: 1 }])
   writer(db)('omp', [{ key: 'a', ts: 1, out: 1, via: 'Cloudflare' }])
-  assert.equal(db.prepare('SELECT via FROM events').get().via, 'Cloudflare')
+  const { via } = db.prepare('SELECT via FROM events').get()
+  db.close()
+  assert.equal(via, 'Cloudflare')
 })
 
 test('query: only SELECT is accepted, helper functions work', () => {
